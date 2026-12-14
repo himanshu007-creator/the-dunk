@@ -1,0 +1,54 @@
+# Wakes the Apparatus if Render has put it to sleep.
+#
+# The service also pings itself (server/keep-alive.ts), which PREVENTS sleep
+# but cannot CURE it: a sleeping process pings nothing. This workflow is the
+# other half, and the two fail in different directions on purpose.
+#
+# Two caveats worth knowing rather than discovering:
+#   - GitHub delays scheduled workflows under load, often by several minutes.
+#     The retry loop below absorbs that; exact timing is not required.
+#   - GitHub disables scheduled workflows after 60 days without repo activity.
+#     Irrelevant over a two week contest, fatal if you forget it afterwards.
+name: keep-alive
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: keep-alive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Wake the Apparatus
+        env:
+          APPARATUS_URL: ${{ secrets.APPARATUS_URL || vars.APPARATUS_URL }}
+        run: |
+          if [ -z "$APPARATUS_URL" ]; then
+            echo "APPARATUS_URL is not set. Add it as a repository variable or secret."
+            echo "  gh variable set APPARATUS_URL --body https://the-dunk-apparatus.onrender.com"
+            exit 1
+          fi
+
+          url="${APPARATUS_URL%/}/health"
+
+          # A cold Render free instance takes roughly a minute to wake, so the
+          # first attempt is expected to be slow or to fail outright.
+          for attempt in 1 2 3 4; do
+            echo "attempt $attempt: GET $url"
+            code=$(curl -sS -o /tmp/health.json -w '%{http_code}' --max-time 90 "$url" || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "awake:"; cat /tmp/health.json; echo
+              exit 0
+            fi
+            echo "  got HTTP $code"
+            [ "$attempt" -lt 4 ] && sleep 25
+          done
+
+          echo "The Apparatus did not wake after 4 attempts."
+          exit 1

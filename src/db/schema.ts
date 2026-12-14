@@ -1,0 +1,60 @@
+import { boolean, integer, pgTable, real, serial, text, timestamp, index } from "drizzle-orm/pg-core";
+
+/** One dunk. One biscuit. One chance. */
+export const dunks = pgTable("dunks", {
+  id: text("id").primaryKey(),
+  dunkerId: text("dunker_id").notNull(),
+  dunkerName: text("dunker_name"),
+  biscuitId: text("biscuit_id").notNull(),
+  teaTempC: real("tea_temp_c").notNull(),
+
+  // Day 12 attribution. Persisted so a verdict arriving hours later, from a
+  // different run, can still be scored against the variant that produced it.
+  runId: text("run_id"),
+  experimentName: text("experiment_name"),
+  doctrine: text("doctrine"),
+
+  // Physics, as computed.
+  immersionSeconds: real("immersion_seconds"),
+  soakedMm: real("soaked_mm"),
+  criticalMm: real("critical_mm"),
+  safeSeconds: real("safe_seconds"),
+  predictedSurvival: boolean("predicted_survival"),
+
+  // The ruling of a stranger, which is the only thing that counts.
+  verdict: text("verdict"),
+  witnessedBy: text("witnessed_by"),
+  witnessedAt: timestamp("witnessed_at"),
+  scored: boolean("scored").notNull().default(false),
+
+  narration: text("narration"),
+  status: text("status").notNull(),
+  failureReason: text("failure_reason"),
+
+  measurements: integer("measurements").notNull().default(0),
+  ledgerWrites: integer("ledger_writes").notNull().default(0),
+
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  settledAt: timestamp("settled_at"),
+}, (t) => [
+  index("dunks_status_idx").on(t.status),
+  index("dunks_created_idx").on(t.createdAt),
+]);
+
+/** What the Assay Panel found. Written in batches of five. */
+export const measurements = pgTable("measurements", {
+  id: serial("id").primaryKey(),
+  dunkId: text("dunk_id").notNull(),
+  property: text("property").notNull(),
+  value: real("value").notNull(),
+  finding: text("finding").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => [index("measurements_dunk_idx").on(t.dunkId)]);
+
+/** Proof that twelve writes became three. */
+export const ledgerBatches = pgTable("ledger_batches", {
+  id: serial("id").primaryKey(),
+  size: integer("size").notNull(),
+  dunkIds: text("dunk_ids").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});

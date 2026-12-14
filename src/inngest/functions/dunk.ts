@@ -1,0 +1,308 @@
+import { NonRetriableError, experiment } from "inngest";
+import { eq } from "drizzle-orm";
+import { inngest } from "../client";
+import { db, dunks } from "@/db";
+import {
+  ASSAY_PROPERTIES, assayComplete, assayRequested, dunkAborted, dunkRequested,
+  dunkWitnessed, narrationRequested, teaWentCold,
+} from "../events";
+import { apparatusChannel, dunkChannel } from "../channels";
+import { capillaryService } from "./capillary-service";
+import {
+  DOCTRINE_LABEL, IMMERSION_MM, type Doctrine, assessDunk, biscuitById, safeDunkSeconds,
+} from "@/lib/washburn";
+
+/**
+ * THE DUNK.
+ *
+ * One biscuit goes into one cup of tea, and twelve Inngest primitives decide
+ * what happens to it. Days 1, 2, 4, 5, 6, 9, 10 and 12 live here; Days 3, 7, 8
+ * and 11 live in the functions this one talks to.
+ */
+export const dunk = inngest.createFunction(
+  {
+    id: "the-dunk",
+    name: "The Dunk",
+    triggers: [{ event: dunkRequested }],
+
+    // DAY 6 — concurrency. One biscuit per customer, and an Apparatus that
+    // only has so many hands. Two constraints is the documented maximum.
+    concurrency: [
+      { scope: "account", key: '"the-apparatus"', limit: 3 },
+      { key: "event.data.dunkerId", limit: 1 },
+    ],
+
+    // DAY 10 — priority. Cold tea is a race against nothing: the dunk is
+    // already pointless. Warm tea waits its turn; cooling tea does not.
+    priority: { run: "event.data.teaTempC < 55 ? 120 : 0" },
+
+    // DAY 5 — cancelOn. Two ways to call the whole thing off.
+    cancelOn: [
+      { event: dunkAborted, match: "data.dunkId" },
+      { event: teaWentCold, match: "data.dunkId" },
+    ],
+  },
+  async ({ event, step, group, runId }) => {
+    const { dunkId, dunkerId, dunkerName, biscuitId, teaTempC, requestedSeconds } = event.data;
+
+    /**
+     * Tell the contraption which stage it is on. Non-durable and deliberately
+     * unawaited-on-failure: a dropped frame must never cost a biscuit.
+     */
+    const ping = (day: number, primitive: string, stage: string, detail: string) =>
+      inngest.realtime
+        .publish(dunkChannel(dunkId).stage, {
+          day, primitive, stage, detail, at: new Date().toISOString(),
+        })
+        .catch(() => undefined);
+
+    // ---------------------------------------------------------------------
+    // DAY 2 — NonRetriableError. Some things will never become true by waiting.
+    // ---------------------------------------------------------------------
+    const biscuit = biscuitById(biscuitId);
+    if (!biscuit) {
+      throw new NonRetriableError(
+        `No such biscuit: "${biscuitId}". The Apparatus works from a catalogue.`
+      );
+    }
+    if (teaTempC > 100) {
+      throw new NonRetriableError(
+        `Tea at ${teaTempC} C. Water boils at 100 C at sea level, so this is not tea, it is steam, and you have invented something new.`
+      );
+    }
+    if (teaTempC < 40) {
+      throw new NonRetriableError(
+        `Tea at ${teaTempC} C is not tea, it is a souvenir. Dunking is not performed below 40 C.`
+      );
+    }
+
+    // ---------------------------------------------------------------------
+    // DAY 1 — step.run. Every stage durable and memoised. The Apparatus does
+    // not re-dunk: if a later stage retries, the biscuit is not dunked twice.
+    // ---------------------------------------------------------------------
+    await ping(2, "NonRetriableError", "specimen-accepted", `One ${biscuit.name}. Tea at ${teaTempC.toFixed(0)} C, held under for ${requestedSeconds.toFixed(1)} s. The Apparatus accepts the specimen.`);
+
+    await step.run("open-the-record", async () => {
+      await db.insert(dunks).values({
+        id: dunkId, dunkerId, dunkerName, biscuitId, teaTempC,
+        runId, status: "assaying",
+      }).onConflictDoNothing();
+    });
+
+    // ---------------------------------------------------------------------
+    // DAY 3 — step.invoke. The orchestrator cannot continue without this
+    // number, and fan-out cannot return one, so it invokes and waits.
+    // ---------------------------------------------------------------------
+    await ping(1, "step.run", "record-open", "The record is open. From here the Apparatus does not re-dunk; it cannot.");
+
+    const doctrineForAssay: Doctrine = "fisher";
+    await ping(3, "step.invoke", "capillary-measurement", "Measuring the capillary front. The instrument is unreliable and will be asked up to ten times.");
+    const capillary = await step.invoke("measure-capillary-front", {
+      function: capillaryService,
+      data: { dunkId, biscuitId, teaTempC, doctrine: doctrineForAssay },
+      timeout: "5m",
+    });
+
+    // ---------------------------------------------------------------------
+    // DAY 9 — fan-out. Twelve properties, twelve independent runs, one
+    // sendEvent. None of them can answer the question on its own.
+    // ---------------------------------------------------------------------
+    await ping(3, "step.invoke", "capillary-measured", `Capillary front measured after ${capillary.attemptsTaken} attempt(s). Carries ${capillary.criticalMm.toFixed(1)} mm of soaked overhang.`);
+    await ping(9, "fan-out", "panel-summoned", `Summoning ${ASSAY_PROPERTIES.length} assay panellists. None of them can answer the question alone.`);
+
+    await step.sendEvent(
+      "summon-the-panel",
+      ASSAY_PROPERTIES.map((property) =>
+        assayRequested.create({ dunkId, property, biscuitId, teaTempC, doctrine: doctrineForAssay })
+      )
+    );
+
+    // ---------------------------------------------------------------------
+    // DAY 4 (i) — waitForEvent. Fan-in: the Crumb Ledger reports when the
+    // panel has finished, because fan-out cannot report anything itself.
+    // ---------------------------------------------------------------------
+    await ping(4, "step.waitForEvent", "awaiting-panel", "Awaiting the panel. Fan-out cannot report anything itself, so the Ledger will.");
+
+    const panel = await step.waitForEvent("await-the-panel", {
+      event: assayComplete,
+      match: "data.dunkId",
+      timeout: "10m",
+    });
+
+    if (!panel) {
+      throw new NonRetriableError(
+        "The Assay Panel did not report within ten minutes. The tea is cold and the panel has gone home."
+      );
+    }
+
+    // ---------------------------------------------------------------------
+    // DAY 12 — group.experiment. Fisher's prescribed technique against the
+    // reckless vertical plunge. Both variants call a step, as required.
+    //
+    // "We changed the prompt. Is it actually better?" Here the thing we
+    // changed is a grip, and the question is genuinely open: the answer is
+    // a human verdict that will not arrive for hours.
+    // ---------------------------------------------------------------------
+    await ping(11, "batchEvents", "ledger-reported", `${panel.data.measurements} measurements committed in ${panel.data.ledgerWrites} ledger writes.`);
+    await ping(12, "group.experiment", "doctrine-selection", "Selecting a dunking doctrine: Fisher's shallow entry, or the vertical plunge.");
+
+    const immerse = (doctrine: Doctrine) => async () => {
+      // The dunker chose the duration. The doctrine decides whether they get
+      // away with it, which is precisely what the experiment measures: on a
+      // Digestive at 82 C, Fisher affords about 5.1 s and the plunge 0.8 s.
+      const seconds = requestedSeconds;
+
+      // DAY 5 — sleepUntil. The immersion itself. A real instant, computed
+      // from the Washburn coefficient the Capillary Service measured.
+      const withdrawAt = await step.run(`schedule-withdrawal-${doctrine}`, () =>
+        new Date(Date.now() + Math.max(seconds, 0.5) * 1000).toISOString()
+      );
+      await ping(5, "step.sleepUntil", "immersed", `Immersed under the ${doctrine} doctrine for ${seconds.toFixed(2)} s, withdrawing at ${new Date(withdrawAt).toISOString().slice(11, 23)}.`);
+      await step.sleepUntil(`immerse-${doctrine}`, withdrawAt);
+
+      return { doctrine, seconds, immersionMm: IMMERSION_MM[doctrine] };
+    };
+
+    const { result: immersion, variant, experimentRef } = await group.experiment(
+      "dunk-doctrine",
+      {
+        variants: { fisher: immerse("fisher"), plunge: immerse("plunge") },
+        select: experiment.weighted({ fisher: 50, plunge: 50 }),
+      }
+    );
+
+    const doctrine = immersion.doctrine;
+
+    // ---------------------------------------------------------------------
+    // The physics, applied. This is a prediction, not a verdict.
+    // ---------------------------------------------------------------------
+    const outcome = assessDunk(biscuit, teaTempC, doctrine, immersion.seconds);
+
+    await step.run("record-the-immersion", async () => {
+      await db.update(dunks).set({
+        doctrine,
+        experimentName: experimentRef.experimentName,
+          immersionSeconds: immersion.seconds,
+        soakedMm: outcome.soakedMm,
+        criticalMm: outcome.criticalMm,
+        safeSeconds: outcome.safeSeconds,
+        predictedSurvival: outcome.survived,
+        status: "awaiting-witness",
+      }).where(eq(dunks.id, dunkId));
+    });
+
+    await ping(5, "step.sleepUntil", "withdrawn", `Withdrawn. ${outcome.soakedMm.toFixed(1)} mm soaked against a ${outcome.criticalMm.toFixed(1)} mm limit.`);
+
+    // DAY 7 — hand off to the Kettle, which is throttled and will get to it.
+    await step.sendEvent("ask-the-kettle", narrationRequested.create({
+      dunkId,
+      biscuitName: biscuit.name,
+      verdict: outcome.survived ? "survived" : "lost",
+      soakedMm: outcome.soakedMm,
+      criticalMm: outcome.criticalMm,
+      doctrine,
+    }));
+
+    // ---------------------------------------------------------------------
+    // DAY 4 (ii) — waitForEvent. The Witness.
+    //
+    // Structural integrity is an empirical claim. The Apparatus can predict
+    // it, but it cannot observe it, so a stranger must. The run parks here
+    // for up to 48 hours, which is what makes the Day 12 score genuinely
+    // deferred rather than decoratively so.
+    // ---------------------------------------------------------------------
+    await ping(7, "throttle", "kettle-asked", "The Kettle has been asked for a sentence. It boils only so fast.");
+    await ping(4, "step.waitForEvent", "awaiting-witness", "Awaiting a witness. Structural integrity is an empirical claim; a stranger must observe it.");
+
+    const witness = await step.waitForEvent("await-the-witness", {
+      event: dunkWitnessed,
+      match: "data.dunkId",
+      timeout: "48h",
+    });
+
+    if (!witness) {
+      await step.run("record-superposition", async () => {
+        await db.update(dunks).set({
+          status: "unobserved",
+          failureReason: "No stranger ever looked. The biscuit remains in superposition.",
+          settledAt: new Date(),
+        }).where(eq(dunks.id, dunkId));
+      });
+      await inngest.realtime
+        .publish(dunkChannel(dunkId).verdict, {
+          verdict: "unobserved",
+          soakedMm: outcome.soakedMm,
+          criticalMm: outcome.criticalMm,
+          doctrine: DOCTRINE_LABEL[doctrine],
+        })
+        .catch(() => undefined);
+
+      return { dunkId, verdict: "unobserved" as const, variant };
+    }
+
+    const verdict = witness.data.verdict;
+
+    await step.run("record-the-verdict", async () => {
+      await db.update(dunks).set({
+        verdict,
+        witnessedBy: witness.data.witnessedBy,
+        witnessedAt: new Date(),
+        status: verdict === "survived" ? "survived" : "lost",
+        settledAt: new Date(),
+        scored: true,
+      }).where(eq(dunks.id, dunkId));
+    });
+
+    await ping(12, "inngest.score.experiment", "scored", `A stranger ruled "${verdict}". That ruling is the experiment's score, arriving long after the variant was chosen.`);
+
+    // DAY 12 (ii) — the score. Called at function-body level, outside any
+    // step.run, so it is run-scoped and attaches to the chosen variant.
+    // The value is a human's ruling, hours after the variant was picked.
+    await inngest.score.experiment({
+      name: "survived",
+      value: verdict === "survived",
+      experiment: experimentRef,
+    });
+
+    await inngest.realtime
+      .publish(dunkChannel(dunkId).verdict, {
+        verdict,
+        soakedMm: outcome.soakedMm,
+        criticalMm: outcome.criticalMm,
+        doctrine: DOCTRINE_LABEL[doctrine],
+      })
+      .catch(() => undefined);
+
+    await inngest.realtime
+      .publish(apparatusChannel.tally, {
+        dunksAttempted: 1,
+        biscuitsLost: verdict === "lost" ? 1 : 0,
+        latestBiscuit: biscuit.name,
+        latestVerdict: verdict,
+      })
+      .catch(() => undefined);
+
+    // ---------------------------------------------------------------------
+    // DAY 2, the headline. A biscuit at the bottom of a cup of tea cannot be
+    // recovered, compensated or rolled back. There is no retry that helps.
+    // ---------------------------------------------------------------------
+    if (verdict === "lost") {
+      throw new NonRetriableError(
+        "The biscuit has structurally failed and is now at the bottom of the tea. This cannot be retried."
+      );
+    }
+
+    return {
+      dunkId,
+      verdict,
+      variant,
+      doctrine: DOCTRINE_LABEL[doctrine],
+        immersionSeconds: immersion.seconds,
+      soakedMm: outcome.soakedMm,
+      criticalMm: outcome.criticalMm,
+      capillaryAttempts: capillary.attemptsTaken,
+      ledgerWrites: panel.data.ledgerWrites,
+      measurements: panel.data.measurements,
+    };
+  }
+);

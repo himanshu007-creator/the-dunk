@@ -1,0 +1,70 @@
+import { inngest } from "../client";
+import { assayMeasured, assayRequested } from "../events";
+import { type Doctrine, biscuitById, criticalSoakMm, safeDunkSeconds } from "@/lib/washburn";
+
+/**
+ * DAY 9 — fan-out target. One run per property under examination.
+ *
+ * Twelve properties are examined in parallel by twelve independent runs, which
+ * is eleven more runs than any reasonable person would use to decide whether to
+ * put a biscuit in some tea.
+ *
+ * Fan-out by event rather than by parallel step.invoke, for two reasons: event
+ * fan-out cannot return results (so each panellist must report by event, which
+ * is what feeds Day 11), and twelve concurrent invokes would exceed the free
+ * tier's five-concurrent-step ceiling on its own.
+ */
+export const assayPanel = inngest.createFunction(
+  {
+    id: "assay-panel",
+    name: "The Assay Panel",
+    triggers: [{ event: assayRequested }],
+    // One panellist per property per dunk; they are not permitted to confer.
+    concurrency: [{ key: "event.data.property", limit: 4 }],
+  },
+  async ({ event, step }) => {
+    const { dunkId, property, biscuitId, teaTempC, doctrine } = event.data;
+
+    const measurement = await step.run("examine", () => {
+      const biscuit = biscuitById(biscuitId);
+      if (!biscuit) return { value: 0, finding: "Specimen absent. Panel adjourned." };
+
+      const safe = safeDunkSeconds(biscuit, teaTempC, doctrine as Doctrine);
+      const critical = criticalSoakMm(biscuit);
+
+      // Each panellist measures the one quantity they care about, and reports
+      // it with the confidence of somebody who has never measured anything else.
+      switch (property) {
+        case "porosity":
+          return { value: biscuit.poreUm, finding: `Effective hydraulic pore diameter ${biscuit.poreUm.toFixed(1)} um. Within tolerance for a ${biscuit.name}.` };
+        case "glaze-integrity":
+          return { value: biscuit.coating ? 1 : 0, finding: biscuit.coating ? `${biscuit.coating.kind} seal present and load-bearing.` : "No seal. The crumb is open to the tea on all sides." };
+        case "thermal-shock":
+          return { value: teaTempC, finding: `Tea at ${teaTempC.toFixed(0)} C. ${teaTempC > 85 ? "Aggressive. The liquid is thin and eager." : "Civilised."}` };
+        case "crumb-cohesion":
+          return { value: biscuit.wetStrengthKPa, finding: `Soaked flexural strength ${biscuit.wetStrengthKPa} kPa. ${biscuit.wetStrengthKPa < 4 ? "Structurally pessimistic." : "Adequate."}` };
+        case "tea-viscosity":
+          return { value: teaTempC, finding: "Viscosity falls as the tea heats, so hot tea wicks faster and kills sooner. Counter-intuitive, well established." };
+        case "grip-angle":
+          return { value: doctrine === "fisher" ? 14 : 90, finding: doctrine === "fisher" ? "Edge grip, 14 degrees. Per Fisher." : "Ninety degrees. Held like a cafetiere plunger. Noted without comment." };
+        case "coating-seal":
+          return { value: biscuit.coating?.poreFactor ?? 1, finding: `Pore factor ${(biscuit.coating?.poreFactor ?? 1).toFixed(2)}. A sealed face is worth more than a thick one.` };
+        case "moisture-ingress":
+          return { value: safe, finding: `Predicted survivable immersion ${safe.toFixed(2)} s under the ${doctrine} doctrine.` };
+        case "flexural-reserve":
+          return { value: critical, finding: `Carries ${critical.toFixed(1)} mm of soaked overhang before the cantilever yields.` };
+        case "aroma-release":
+          return { value: 10, finding: "Dunking is widely said to release ten times the flavour. We have not verified this and neither has anybody else." };
+        case "dimensional-tolerance":
+          return { value: biscuit.thicknessMm, finding: `Thickness ${biscuit.thicknessMm} mm. Width is not measured: it cancels in the cantilever and cannot save you.` };
+        case "operator-steadiness":
+          return { value: Math.round(Math.random() * 40 + 60), finding: "Operator assessed by the panel. The panel has concerns it cannot substantiate." };
+      }
+    });
+
+    // Day 11 feed: the panellist reports to the Crumb Ledger, which batches.
+    await step.sendEvent("report-to-ledger", assayMeasured.create({
+      dunkId, property, value: measurement.value, finding: measurement.finding,
+    }));
+  }
+);

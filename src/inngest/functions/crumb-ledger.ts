@@ -1,0 +1,73 @@
+import { sql } from "drizzle-orm";
+import { inngest } from "../client";
+import { db, dunks, ledgerBatches, measurements } from "@/db";
+import { ASSAY_PROPERTIES, assayComplete, assayMeasured } from "../events";
+
+/**
+ * DAY 11 — batchEvents. Twelve writes become three.
+ *
+ * The Assay Panel produces twelve measurements per dunk, each arriving as its
+ * own event. Written naively that is twelve round trips to Postgres. Batched
+ * five at a time it is three, and the Ledger says so on the record.
+ *
+ * This function exists on its own because it has to: batchEvents cannot be
+ * combined with cancelOn, priority, debounce, rateLimit or idempotency, all of
+ * which the orchestrator needs. The constraint is real, and it is the reason
+ * the Apparatus has the shape it has.
+ */
+export const crumbLedger = inngest.createFunction(
+  {
+    id: "crumb-ledger",
+    name: "The Crumb Ledger",
+    triggers: [{ event: assayMeasured }],
+    // maxSize 5 and timeout 30s are the free tier's ceilings, not our choice.
+    batchEvents: { maxSize: 5, timeout: "30s" },
+  },
+  async ({ events, step }) => {
+    const rows = events.map((e) => ({
+      dunkId: e.data.dunkId,
+      property: e.data.property,
+      value: e.data.value,
+      finding: e.data.finding,
+    }));
+
+    // One insert for up to five measurements. This is the entire lesson.
+    const written = await step.run("write-ledger", async () => {
+      await db.insert(measurements).values(rows);
+      await db.insert(ledgerBatches).values({
+        size: rows.length,
+        dunkIds: [...new Set(rows.map((r) => r.dunkId))].join(","),
+      });
+      return rows.length;
+    });
+
+    // Tally per dunk, then tell the orchestrator when a panel has finished.
+    const dunkIds = [...new Set(rows.map((r) => r.dunkId))];
+
+    for (const dunkId of dunkIds) {
+      const inThisBatch = rows.filter((r) => r.dunkId === dunkId).length;
+
+      const total = await step.run(`tally-${dunkId}`, async () => {
+        const [row] = await db
+          .update(dunks)
+          .set({
+            measurements: sql`${dunks.measurements} + ${inThisBatch}`,
+            ledgerWrites: sql`${dunks.ledgerWrites} + 1`,
+          })
+          .where(sql`${dunks.id} = ${dunkId}`)
+          .returning({ measurements: dunks.measurements, ledgerWrites: dunks.ledgerWrites });
+        return row ?? { measurements: 0, ledgerWrites: 0 };
+      });
+
+      if (total.measurements >= ASSAY_PROPERTIES.length) {
+        await step.sendEvent(`panel-complete-${dunkId}`, assayComplete.create({
+          dunkId,
+          measurements: total.measurements,
+          ledgerWrites: total.ledgerWrites,
+        }));
+      }
+    }
+
+    return { written, dunks: dunkIds.length };
+  }
+);
