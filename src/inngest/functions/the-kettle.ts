@@ -2,6 +2,7 @@ import Groq from "groq-sdk";
 import { RetryAfterError } from "inngest";
 import { eq } from "drizzle-orm";
 import { inngest } from "../client";
+import { SEATS, bench } from "@/inngest/flow-control";
 import { db, dunks } from "@/db";
 import { narrationRequested } from "../events";
 
@@ -23,6 +24,10 @@ export const theKettle = inngest.createFunction(
     name: "The Kettle",
     triggers: [{ event: narrationRequested }],
     throttle: { limit: 4, period: "10s", burst: 2 },
+    // Throttle bounds how often this starts, not how many run at once: a
+    // burst of 2 against a slow Groq call is two slots held for seconds.
+    // Two seats, because nobody has ever waited on an adjective.
+    concurrency: [bench(SEATS.kettle)],
   },
   async ({ event, step }) => {
     const { dunkId, biscuitName, verdict, soakedMm, criticalMm, doctrine } = event.data;

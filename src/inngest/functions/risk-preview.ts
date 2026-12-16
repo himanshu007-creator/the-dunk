@@ -1,4 +1,5 @@
 import { inngest } from "../client";
+import { SEATS, bench } from "@/inngest/flow-control";
 import { previewRequested } from "../events";
 import { assessDunk, biscuitById, safeDunkSeconds } from "@/lib/washburn";
 
@@ -18,6 +19,10 @@ export const riskPreview = inngest.createFunction(
     name: "Structural Risk Preview",
     triggers: [{ event: previewRequested }],
     debounce: { period: "3s", key: "event.data.dunkerId", timeout: "20s" },
+    // One seat, the smallest at the bench. Debounce collapses one dunker's
+    // burst, but ten dunkers nudging sliders are ten separate runs. Nothing
+    // on the page reads the result, so it yields to literally everything.
+    concurrency: [bench(SEATS.preview)],
   },
   async ({ event, step }) => {
     const { biscuitId, teaTempC, immersionMm, seconds } = event.data;

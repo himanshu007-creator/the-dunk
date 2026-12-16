@@ -72,6 +72,10 @@ export function Reveal({
       if (reduced) {
         tl.set("[data-beat]", { opacity: 1, filter: "blur(0px)", y: 0 });
         tl.set("[data-drum]", { opacity: 0 });
+        // The verdict line ships as opacity-0 and was only ever turned on by
+        // the drumroll timeline below, so reduced motion hid the one sentence
+        // the whole page builds to -- permanently, not briefly.
+        tl.set("[data-verdict-line]", { opacity: 1 });
         return;
       }
 

@@ -1,6 +1,7 @@
 import { inngest } from "../client";
 import { db, rulings } from "@/db";
 import { dunkWitnessed } from "../events";
+import { SEATS, bench } from "@/inngest/flow-control";
 
 /**
  * The Registrar — every ruling on the record, including the losing ones.
@@ -31,14 +32,14 @@ export const registrar = inngest.createFunction(
     // Note this is not load-bearing for correctness: one UPDATE is the
     // guarantee. It buys an ordered story and a protected pool.
     //
-    // One at a time, account-wide. Recording a ruling is a single INSERT and
-    // an UPDATE; serialising them costs nothing anybody can perceive and it
-    // keeps the Registrar out of the way of the two functions that someone
-    // is sitting and waiting on. The plan ceiling is five and the budget is
-    // spent: two for the Apparatus, two for the panel, one here.
+    // Three seats, and one ruling per dunk at a time. A stranger is waiting
+    // on the response to their swipe, so this is not bulk work and does not
+    // stand down as early as the panel does. The per-dunk key is what keeps
+    // two rulings on the same biscuit in order; it is not load-bearing for
+    // correctness, since one UPDATE already decided the race.
     concurrency: [
+      bench(SEATS.registrar),
       { key: "event.data.dunkId", limit: 1 },
-      { limit: 1 },
     ],
   },
   async ({ event, step }) => {

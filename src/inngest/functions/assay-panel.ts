@@ -1,6 +1,7 @@
 import { inngest } from "../client";
 import { assayMeasured, assayRequested } from "../events";
 import { type Doctrine, biscuitById, criticalSoakMm, safeDunkSeconds } from "@/lib/washburn";
+import { SEATS, bench } from "@/inngest/flow-control";
 
 /**
  * DAY 9 — fan-out target. One run per property under examination.
@@ -19,21 +20,21 @@ export const assayPanel = inngest.createFunction(
     id: "assay-panel",
     name: "The Assay Panel",
     triggers: [{ event: assayRequested }],
-    // One panellist per property, and never more than two of them at once.
+    // One panellist per property, and the fewest seats at the bench.
     //
-    // The account ceiling on the free plan is five concurrent steps. Twelve
-    // properties fan out to twelve runs, and the old per-property limit of 4
-    // capped nothing in practice -- each property only ever gets one event
-    // per dunk, so twelve different keys meant twelve runs all eligible at
-    // once. They did not exceed the ceiling so much as sit on it, and what
-    // queued behind them was the dunk function resuming from its wait: the
-    // dunker's verdict, stuck behind twelve panellists measuring aroma.
+    // Twelve properties fan out to twelve runs. The old per-property limit of
+    // 4 capped nothing in practice: each property gets exactly one event per
+    // dunk, so twelve distinct keys meant twelve runs eligible at once. They
+    // did not so much exceed the ceiling as sit on it, and what queued behind
+    // them was The Dunk resuming from its wait -- the dunker's own verdict,
+    // seventh in line behind twelve panellists measuring aroma.
     //
-    // Two leaves three slots for the things somebody is actually waiting on.
-    // The panel still finishes in a few waves and nobody is watching it.
+    // Two seats on the shared bench means the panel stands down as soon as
+    // the bench is busy, which is the whole reason the weights differ. It
+    // still finishes in a few waves and nobody is watching the panel.
     concurrency: [
+      bench(SEATS.panel),
       { key: "event.data.property", limit: 1 },
-      { limit: 2 },
     ],
   },
   async ({ event, step }) => {

@@ -1,6 +1,7 @@
 import { NonRetriableError, invoke } from "inngest";
 import { z } from "zod";
 import { inngest } from "../client";
+import { SEATS, bench } from "@/inngest/flow-control";
 import {
   type Doctrine, biscuitById, criticalSoakMm, soakedMm, washburnCoefficient,
 } from "@/lib/washburn";
@@ -34,6 +35,10 @@ export const capillaryService = inngest.createFunction(
     name: "The Capillary Saturation Service",
     // Day 3: porous media are unreliable. Ten attempts is the documented minimum.
     retries: 10,
+    // The Dunk is blocked on this call, and an invoke holds no slot while it
+    // waits -- so for as long as this runs, it is standing in for the dunk.
+    // It gets nearly the whole bench for the same reason the dunk does.
+    concurrency: [bench(SEATS.capillary)],
     triggers: [
       invoke(
         z.object({

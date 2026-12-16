@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { inngest } from "../client";
+import { SEATS, bench } from "@/inngest/flow-control";
 import { db, dunks, ledgerBatches, measurements } from "@/db";
 import { ASSAY_PROPERTIES, assayComplete, assayMeasured } from "../events";
 
@@ -22,6 +23,10 @@ export const crumbLedger = inngest.createFunction(
     triggers: [{ event: assayMeasured }],
     // maxSize 5 and timeout 30s are the free tier's ceilings, not our choice.
     batchEvents: { maxSize: 5, timeout: "30s" },
+    // Twelve measurements arrive at once and batch into three writes, so
+    // three runs can be eligible together. Being unhurried is the entire
+    // point of batching, so it stands down as early as the panel does.
+    concurrency: [bench(SEATS.ledger)],
   },
   async ({ events, step }) => {
     const rows = events.map((e) => ({

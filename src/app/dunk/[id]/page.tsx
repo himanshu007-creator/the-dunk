@@ -4,6 +4,8 @@ import { Refresh } from "@/app/refresh";
 import { Reveal } from "@/components/reveal";
 import { Interventions } from "./buttons";
 import { Disclosure } from "@/components/disclosure";
+import { Budget } from "./budget";
+import { RunTimeline } from "./run-timeline";
 import { DEFAULT_CUP, Teacup } from "@/components/teacup";
 import { findingsFor, oneDunk, stagesFor } from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
@@ -13,44 +15,16 @@ type Dunk = NonNullable<Awaited<ReturnType<typeof oneDunk>>>;
 
 const SETTLED = new Set(["survived", "lost", "unobserved"]);
 
-/**
- * Which rungs the run has actually climbed.
+/*
+ * The old list's helpers lived here: STANDING, inferred() and took().
  *
- * This used to infer progress from side-effects — "measurements exist, so
- * the Assay Panel must have run" — which is a guess dressed as a record, and
- * it could not show a duration at all. The run now writes a row per stage as
- * it fires, so this reads the record instead. The inference is kept only as
- * a fallback for dunks that predate the table.
- *
- * Days 6, 7, 8 and 10 are configuration: they are in force for the whole run
- * and have no moment of their own.
+ * inferred() guessed which stages had run from their side-effects -- "there
+ * are measurements, so the panel must have fired" -- which was a guess
+ * dressed as a record and could never show a duration. The run has written a
+ * real row per stage for some time now, so the guess had already been
+ * demoted to a fallback, and run-timeline.tsx reads the record directly.
+ * Nothing calls them any more, so they are gone rather than left to rot.
  */
-const STANDING = new Set([6, 7, 8, 10]);
-
-function inferred(day: number, d: Dunk): boolean {
-  switch (day) {
-    case 1:
-    case 2:
-      return true;
-    case 3:
-    case 9:
-      return d.measurements > 0;
-    case 11:
-      return d.ledgerWrites > 0;
-    case 4:
-      return d.measurements >= 12;
-    case 12:
-      return d.doctrine !== null;
-    case 5:
-      return d.immersionSeconds !== null;
-    default:
-      return true;
-  }
-}
-
-/** Human duration for a stage, from the real measurement. */
-const took = (ms: number | null) =>
-  ms === null ? null : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 
 /**
  * A dunk is one person's result, not a page worth indexing — but the card has
@@ -138,7 +112,6 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
   const finished = SETTLED.has(dunk.status);
   const [findings, stageRows] = await Promise.all([findingsFor(id), stagesFor(id)]);
   /** Stage number -> what that stage actually did on this run. */
-  const stages = new Map(stageRows.map((r) => [r.stage, r]));
   const biscuit = biscuitById(dunk.biscuitId);
 
   return (
@@ -224,78 +197,41 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
       <Disclosure
         className="mt-12"
         summary="See how it went"
-        hint={`The twelve stages this biscuit passed through, and all ${findings.length} measurements taken on it.`}
+        hint={
+          findings.length === 0
+            ? "Every stage this biscuit passed through, how long each one took, and the panel's measurements once it reports."
+            : `Every stage this biscuit passed through, how long each one took, and all ${findings.length} measurements the panel took on it.`
+        }
       >
-      <p className="label">The twelve, as performed</p>
-      <ol className="mt-3 divide-y divide-line border border-line text-sm">
-        {TWELVE.map((rung) => {
-          const row = stages.get(rung.day);
-          // The record if there is one; the old inference only for dunks
-          // that ran before stages were persisted.
-          const done = row ? true : stages.size === 0 && inferred(rung.day, dunk);
-          const standing = STANDING.has(rung.day);
-          const elapsed = took(row?.durationMs ?? null);
-          return (
-            <li key={rung.day} className={`p-3 ${done ? "" : "opacity-40"}`}>
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="w-24 shrink-0 text-xs text-muted">
-                  Stage {rung.day} of 12
-                </span>
-                {/* -my-1 keeps the baseline row looking the same while
-                    giving both links the 24px WCAG 2.2 target height. */}
-                <a
-                  className="-my-1 inline-flex min-h-6 items-center text-tea hover:underline"
-                  href={rung.doc}
-                >
-                  {rung.primitive}
-                </a>
-                {rung.altDoc ? (
-                  <a
-                    className="-my-1 inline-flex min-h-6 items-center text-xs text-steam hover:underline"
-                    href={rung.altDoc}
-                  >
-                    docs →
-                  </a>
-                ) : null}
-                <span className="ml-auto text-xs tabular-nums text-muted">
-                  {standing ? "in force" : done ? (elapsed ?? "done") : "pending"}
-                </span>
-              </div>
-              <p className="mt-1 text-muted sm:pl-[6.75rem]">{rung.gag}</p>
-              {/* What it actually did on this run, not what it does in general. */}
-              {row ? (
-                <p className="mt-1 text-xs text-steam sm:pl-[6.75rem]">{row.detail}</p>
-              ) : null}
-              <code className="mt-1 block overflow-x-auto text-xs text-steam sm:pl-[6.75rem]">
-                {rung.config}
-              </code>
-              <p className="mt-1 text-xs text-muted sm:pl-[6.75rem]">{rung.file}</p>
-            </li>
-          );
-        })}
-      </ol>
+        {/* Shown without being asked for, because it is the one piece of
+            engineering here that changed what you experienced. */}
+        <Budget />
 
-      {/* ---------------------------------------------------------------- */}
-      {/* The panel. Twelve runs, batched into three writes.                */}
-      {/* ---------------------------------------------------------------- */}
-      <p className="label mt-10">
-        Panel findings ({findings.length}/12) · {dunk.ledgerWrites} ledger write
-        {dunk.ledgerWrites === 1 ? "" : "s"}
-      </p>
-      <ul className="mt-3 divide-y divide-line border border-line text-sm">
-        {findings.length === 0 ? (
-          <li className="p-3 text-muted">The panel has not reported.</li>
-        ) : (
-          findings.map((f) => (
-            <li key={f.id} className="flex items-baseline justify-between gap-4 p-3">
-              <span>
-                <span className="text-muted">{f.property}</span>: {f.finding}
-              </span>
-              <span className="shrink-0 text-xs text-tea">{f.value.toFixed(2)}</span>
-            </li>
-          ))
-        )}
-      </ul>
+        <div className="mt-8">
+          <RunTimeline rungs={TWELVE} rows={stageRows} />
+        </div>
+
+        {/* ---------------------------------------------------------------- */}
+        {/* The panel. Twelve runs, batched into three writes.                */}
+        {/* ---------------------------------------------------------------- */}
+        <p className="label mt-10">
+          Panel findings ({findings.length}/12) &middot; {dunk.ledgerWrites} ledger write
+          {dunk.ledgerWrites === 1 ? "" : "s"}
+        </p>
+        <ul className="mt-3 divide-y divide-line border border-line text-sm">
+          {findings.length === 0 ? (
+            <li className="p-3 text-muted">The panel has not reported.</li>
+          ) : (
+            findings.map((f) => (
+              <li key={f.id} className="flex items-baseline justify-between gap-4 p-3">
+                <span>
+                  <span className="text-muted">{f.property}</span>: {f.finding}
+                </span>
+                <span className="shrink-0 text-xs text-tea">{f.value.toFixed(2)}</span>
+              </li>
+            ))
+          )}
+        </ul>
       </Disclosure>
     </>
   );

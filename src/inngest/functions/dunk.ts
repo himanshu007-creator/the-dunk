@@ -9,6 +9,7 @@ import {
 } from "../events";
 import { apparatusChannel, dunkChannel } from "../channels";
 import { capillaryService } from "./capillary-service";
+import { SEATS, bench } from "@/inngest/flow-control";
 import {
   SLIP_FACTOR, assessDunk, biscuitById, clampDepthMm, safeDunkSeconds,
 } from "@/lib/washburn";
@@ -32,10 +33,11 @@ export const dunk = inngest.createFunction(
     // DAY 6 — concurrency. One biscuit per customer, and an Apparatus that
     // only has so many hands. Two constraints is the documented maximum.
     //
-    // Two, not three. The budget across the whole account has to fit in the
-    // free plan's five: two here, two for the panel, one for the Registrar.
+    // The first seat is the shared bench (src/inngest/flow-control.ts): one
+    // account-wide pool every function draws from. The Dunk gets the most
+    // seats of anyone, because this is the run a person is watching.
     concurrency: [
-      { scope: "account", key: '"the-apparatus"', limit: 2 },
+      bench(SEATS.dunk),
       { key: "event.data.dunkerId", limit: 1 },
     ],
 
