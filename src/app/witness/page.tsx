@@ -72,7 +72,9 @@ async function Queue() {
         </span>
       </p>
 
-      <div className="mt-3 space-y-px">
+      {/* The queue reloads every six seconds. Announce what changed, or a
+          screen-reader user is handed a silently different page. */}
+      <div className="mt-3 space-y-px" aria-live="polite" aria-atomic="false">
         {queue.length === 0 ? (
           <p className="border border-line p-4 text-sm text-muted">
             Nothing is waiting. Every biscuit has been observed.
@@ -84,7 +86,10 @@ async function Queue() {
             return (
               <article key={d.id} className="panel p-4">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Link href={`/dunk/${d.id}`} className="text-sm hover:text-tea">
+                  <Link
+                    href={`/dunk/${d.id}`}
+                    className="-my-1 inline-flex min-h-6 items-center text-sm hover:text-tea"
+                  >
                     {biscuit?.name ?? d.biscuitId}
                     <span className="text-muted"> · {biscuit?.origin}</span>
                   </Link>

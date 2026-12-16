@@ -22,7 +22,7 @@ export function TwelveRail() {
               href={rung.doc}
               target="_blank"
               rel="noreferrer"
-              className="underline-draw text-xs text-tea"
+              className="underline-draw -my-1 inline-flex min-h-6 items-center text-xs text-tea"
             >
               docs ↗
             </a>

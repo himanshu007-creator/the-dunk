@@ -224,11 +224,19 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
                 <span className="w-24 shrink-0 text-xs text-muted">
                   Stage {rung.day} of 12
                 </span>
-                <a className="text-tea hover:underline" href={rung.doc}>
+                {/* -my-1 keeps the baseline row looking the same while
+                    giving both links the 24px WCAG 2.2 target height. */}
+                <a
+                  className="-my-1 inline-flex min-h-6 items-center text-tea hover:underline"
+                  href={rung.doc}
+                >
                   {rung.primitive}
                 </a>
                 {rung.altDoc ? (
-                  <a className="text-xs text-steam hover:underline" href={rung.altDoc}>
+                  <a
+                    className="-my-1 inline-flex min-h-6 items-center text-xs text-steam hover:underline"
+                    href={rung.altDoc}
+                  >
                     docs ↗
                   </a>
                 ) : null}

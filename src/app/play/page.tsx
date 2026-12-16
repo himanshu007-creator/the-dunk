@@ -25,7 +25,7 @@ export default function Play() {
 
       <Link
         href="/witness"
-        className="underline-draw mt-12 text-sm text-muted hover:text-tea"
+        className="underline-draw mt-12 inline-flex min-h-11 items-center text-sm text-muted hover:text-tea"
       >
         Or rule on somebody else&apos;s dunk →
       </Link>
