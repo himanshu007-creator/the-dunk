@@ -2,11 +2,10 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Disclosure } from "@/components/disclosure";
 import Link from "next/link";
-import { Refresh } from "@/app/refresh";
-import { Beats } from "./beats";
+import { Gauges } from "@/components/gauge";
+import { Deck, type DeckCase } from "./deck";
 import { Panel } from "./panel";
 import { Replay } from "./replay";
-import { Verdict } from "./verdict";
 import {
   awaitingWitness,
   findingsForMany,
@@ -74,10 +73,67 @@ async function Queue() {
   ]);
   const evidence = await findingsForMany(queue.map((d) => d.id));
 
+  // The card faces are rendered here, on the server, and handed to the deck
+  // as props. The deck owns the throwing, the order and the undo; it does
+  // not own the evidence.
+  const cases: DeckCase[] = queue.map((d) => {
+    const biscuit = biscuitById(d.biscuitId);
+    const findings = evidence.get(d.id) ?? [];
+    const depth = d.immersionMm ?? d.requestedDepthMm ?? 12;
+    const seconds = d.immersionSeconds ?? 0;
+    return {
+      id: d.id,
+      label: `${biscuit?.name ?? d.biscuitId} at ${d.teaTempC.toFixed(0)} degrees`,
+      card: (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <Link
+              href={`/dunk/${d.id}`}
+              className="-my-1 inline-flex min-h-6 items-center text-sm hover:text-tea"
+            >
+              {biscuit?.name ?? d.biscuitId}
+              <span className="text-muted"> · {biscuit?.origin}</span>
+            </Link>
+            <span className="text-xs text-muted">{d.doctrine}</span>
+          </div>
+
+          {biscuit ? <p className="mt-1 text-xs text-muted">{biscuit.note}</p> : null}
+
+          <div className="mt-4 sm:flex sm:items-start sm:gap-5">
+            <Replay
+              biscuit={biscuit ?? null}
+              tempC={d.teaTempC}
+              depthMm={depth}
+              seconds={seconds}
+              cupColor={d.cupColor}
+              cupText={d.cupText}
+            />
+            <div className="mt-3 flex-1 sm:mt-0">
+              {/* The three that decide it, each read against its own range
+                  rather than as a bare figure. Never the outcome: the
+                  withheld finding is withheld for a reason, and a gauge is
+                  a new way to leak it. */}
+              <Gauges tempC={d.teaTempC} depthMm={depth} seconds={seconds} />
+            </div>
+          </div>
+
+          {/* The gauges above are what the ruling turns on. Everything the
+              panel measured is still here, one door away, because half the
+              audience came for exactly this. Two levels, never three. */}
+          <Disclosure
+            className="mt-4"
+            summary="What the panel measured"
+            hint={`All ${findings.length} readings taken off this biscuit. How far the tea climbed is not among them: that is the part you are being asked to judge.`}
+          >
+            <Panel findings={findings} ledgerWrites={d.ledgerWrites} />
+          </Disclosure>
+        </>
+      ),
+    };
+  });
+
   return (
     <>
-      <Refresh everyMs={6000} />
-
       <p className="label mt-8">
         Reviewers before you have agreed with the physics{" "}
         <span className="text-tea">
@@ -87,82 +143,7 @@ async function Queue() {
         </span>
       </p>
 
-      {/* The queue reloads every six seconds. Announce what changed, or a
-          screen-reader user is handed a silently different page. */}
-      <div className="mt-3 space-y-px" aria-live="polite" aria-atomic="false">
-        {queue.length === 0 ? (
-          <p className="border border-line p-4 text-sm text-muted">
-            Nothing is waiting. Every biscuit has been observed.
-          </p>
-        ) : (
-          queue.map((d) => {
-            const biscuit = biscuitById(d.biscuitId);
-            const findings = evidence.get(d.id) ?? [];
-            return (
-              <article key={d.id} className="panel p-4">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <Link
-                    href={`/dunk/${d.id}`}
-                    className="-my-1 inline-flex min-h-6 items-center text-sm hover:text-tea"
-                  >
-                    {biscuit?.name ?? d.biscuitId}
-                    <span className="text-muted"> · {biscuit?.origin}</span>
-                  </Link>
-                  <span className="text-xs text-muted">
-                    {d.teaTempC.toFixed(0)} °C · held{" "}
-                    {d.immersionSeconds?.toFixed(1) ?? "?"} s · {d.doctrine}
-                  </span>
-                </div>
-
-                {biscuit ? (
-                  <p className="mt-1 text-xs text-muted">{biscuit.note}</p>
-                ) : null}
-
-                {/* Three beats, in the order a person would want them:
-                    watch what they did, read what was measured, then rule.
-                    The replay is the act; the findings are the evidence; the
-                    verdict is yours. */}
-                <Beats>
-                  <div
-                    data-beat
-                    className="mt-4 sm:flex sm:items-start sm:gap-5"
-                  >
-                    <Replay
-                      biscuit={biscuit ?? null}
-                      tempC={d.teaTempC}
-                      depthMm={d.immersionMm ?? d.requestedDepthMm ?? 12}
-                      seconds={d.immersionSeconds ?? 1}
-                      cupColor={d.cupColor}
-                      cupText={d.cupText}
-                    />
-                    <p className="mt-3 flex-1 text-sm text-muted sm:mt-0">
-                      Their cup, their biscuit, lowered to{" "}
-                      <span className="tabular-nums text-tea">
-                        {(d.immersionMm ?? d.requestedDepthMm ?? 0).toFixed(0)}{" "}
-                        mm
-                      </span>{" "}
-                      and held for{" "}
-                      <span className="tabular-nums text-tea">
-                        {(d.immersionSeconds ?? 0).toFixed(1)} s
-                      </span>
-                      . How far the tea climbed into it is not shown, because that is
-                      the part you are being asked to judge.
-                    </p>
-                  </div>
-
-                  <div data-beat>
-                    <Panel findings={findings} ledgerWrites={d.ledgerWrites} />
-                  </div>
-
-                  <div data-beat className="mt-4">
-                    <Verdict dunkId={d.id} />
-                  </div>
-                </Beats>
-              </article>
-            );
-          })
-        )}
-      </div>
+      <Deck cases={cases} />
     </>
   );
 }

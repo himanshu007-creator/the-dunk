@@ -11,6 +11,15 @@
 
 @import "tailwindcss";
 
+/* A pointing device that is a mouse or trackpad, which in practice means a
+   laptop or a desktop, which in practice means there is a keyboard. Used to
+   offer keyboard shortcuts only where keys exist. Written as a variant
+   because the inline arbitrary form joins the two conditions with no spaces
+   around "and", which Lightning CSS rejects -- and it rejects the whole
+   sheet, so the site renders unstyled. Do not write that form anywhere,
+   including in a comment: the scanner reads comments too. */
+@custom-variant desk (@media (hover: hover) and (pointer: fine));
+
 /* ------------------------------------------------------------------ */
 /* Design tokens — the patent sheet                                    */
 /*                                                                     */

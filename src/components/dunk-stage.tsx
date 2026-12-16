@@ -23,6 +23,8 @@ import {
   criticalSoakMm,
   soakedMm,
   type Biscuit,
+  POUR_MIN_C,
+  POUR_MAX_C,
 } from "@/lib/washburn";
 
 /** The event schema accepts 0.5–12 s. Hold longer and it is still 12. */
@@ -37,8 +39,6 @@ const MAX_S = 12;
  * number away would turn a judgement call into arithmetic; withholding it is
  * what makes two dunks at the same depth land differently.
  */
-const POUR_MIN_C = 58;
-const POUR_MAX_C = 96;
 
 type Phase = "aiming" | "descending" | "soaking" | "lifting" | "sent";
 
@@ -333,7 +333,13 @@ export function DunkStage({
 
   return (
     <div ref={stage} className="flex w-full flex-col items-center">
-      <div className={`relative w-full ${compact ? "max-w-[232px]" : "max-w-[380px]"}`}>
+      <div
+        // Capped by height, not width. The viewBox is 320x340, so the drawing
+        // is taller than it is wide and a width cap alone pushes the control
+        // below the fold on any laptop. 39dvh of width is about 42dvh of
+        // drawing, which leaves the thing you press on the same screen.
+        className={`relative w-full ${compact ? "max-w-[232px]" : "max-w-[min(380px,39dvh)]"}`}
+      >
         <Teacup
           biscuit={biscuit}
           tempC={tempC}
@@ -355,7 +361,7 @@ export function DunkStage({
         type="button"
         onClick={phase === "aiming" ? lock : phase === "soaking" ? lift : undefined}
         disabled={!biscuit || phase === "descending" || busy}
-        className={`w-full max-w-sm touch-none select-none border-2 border-tea bg-tea/15 px-4 text-tea transition-colors hover:bg-tea/25 active:bg-tea/35 disabled:opacity-40 ${compact ? "mt-3 py-4" : "mt-5 py-6"}`}
+        className={`w-full max-w-sm touch-none select-none border-2 border-tea bg-tea/15 px-4 text-tea transition-colors hover:bg-tea/25 active:bg-tea/35 disabled:opacity-40 ${compact ? "mt-3 py-4" : "mt-4 py-5"}`}
       >
         <span className="block text-base tracking-[0.25em]">
           {!biscuit
@@ -374,7 +380,7 @@ export function DunkStage({
         {biscuit && phase === "aiming" ? (
           <span
             data-depth-readout
-            className={`mt-1 block font-mono tabular-nums ${compact ? "text-3xl" : "text-4xl"}`}
+            className={`mt-1 block font-mono tabular-nums ${compact ? "text-3xl" : "text-3xl sm:text-4xl"}`}
           >
             {depthMm.toFixed(1)} mm
           </span>

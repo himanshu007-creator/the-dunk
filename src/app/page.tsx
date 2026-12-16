@@ -103,6 +103,35 @@ function HowItWent() {
   );
 }
 
+/**
+ * The casualty rate, in the voice of an institution reporting a bad quarter.
+ *
+ * Derived from the real counts and nothing else — the percentage is computed
+ * here and the sentence around it is chosen by which band it falls in, so the
+ * line changes as the ledger does and can never claim something the database
+ * does not say. Out of the dunks actually RULED on, not out of every dunk
+ * attempted: a biscuit still waiting for a stranger is not a casualty yet.
+ */
+function toll(survived: number, lost: number): string {
+  const ruled = survived + lost;
+  if (ruled === 0) return "Nothing has been ruled on yet. The kettle is on.";
+
+  const rate = Math.round((lost / ruled) * 100);
+  if (rate === 0) {
+    return `All ${ruled} came back. Either this is a careful crowd or the tea has gone cold.`;
+  }
+  if (rate < 20) {
+    return `A loss rate of ${rate}%, which the trade would call within tolerance.`;
+  }
+  if (rate < 40) {
+    return `${rate}% did not come back. Regrettable; not yet a matter for the board.`;
+  }
+  if (rate < 60) {
+    return `${rate}% lost. The Apparatus accepts no responsibility for your technique.`;
+  }
+  return `${rate}% lost. We are reviewing our procedures. We are not changing them.`;
+}
+
 async function Ledger() {
   const [counts, accuracy, recent] = await Promise.all([
     tally(),
@@ -115,9 +144,9 @@ async function Ledger() {
 
   const stats: { label: string; value: number; suffix?: string }[] = [
     { label: "biscuits dunked", value: counts.attempted },
-    { label: "biscuits lost", value: counts.lost },
-    { label: "strangers consulted", value: accuracy.ruled },
-    { label: "strangers who were right", value: correct, suffix: "%" },
+    { label: "came out whole", value: counts.survived },
+    { label: "lost to the tea", value: counts.lost },
+    { label: "strangers who called it right", value: correct, suffix: "%" },
   ];
 
   return (
@@ -142,6 +171,8 @@ async function Ledger() {
           ))}
         </Reveal>
 
+        <p className="mt-4 text-small text-muted">{toll(counts.survived, counts.lost)}</p>
+
         {/* Events, not totals.
             A round number reads as marketing; a row with a timestamp, a
             duration and a unit reads as a database, because that is what it
@@ -151,7 +182,9 @@ async function Ledger() {
         <h3 className="label mt-10">The last few, as they happened</h3>
         <ul className="mt-3 divide-y divide-line border border-line">
           {recent.length === 0 ? (
-            <li className="p-4 text-sm text-muted">Nothing has been dunked yet.</li>
+            <li className="p-4 text-sm text-muted">
+              Nothing has been dunked yet. Somebody has to go first.
+            </li>
           ) : (
             recent.map((d) => {
               const ruledIn =

@@ -4,16 +4,15 @@ import { useRef } from "react";
 import Link from "next/link";
 import { MOTION, SplitText, gsap, useGSAP } from "@/lib/gsap";
 import { branches } from "@/lib/motion";
-import { DunkStage } from "@/components/dunk-stage";
+import { Plate } from "@/components/landing/plate";
 
 /**
  * The first thing anybody sees, and the whole product.
  *
- * Not a preview of the thing, not a video of the thing: the thing, live, one
- * tap from the top of the page. Nobody has to decide to try it — they are
- * already holding it. /play survives as a direct route and carries the cup
- * customiser and the explaining; the hero's only job is to get a hand on it
- * in a single gesture.
+ * A title, a sentence, two doors and a figure, and the figure is a third
+ * door. The playable stage that used to sit here has gone to /play: it was
+ * fetching a biscuit before the page had arrived and putting a counting
+ * number beside a headline nobody had read yet.
  *
  * The biscuit-to-cup morph that used to live here has moved below the fold.
  * It was competing with a real cup for the same attention and pushing both
@@ -106,7 +105,7 @@ export function Hero() {
               data-magnetic
               className="label flex min-h-14 flex-1 items-center justify-center border border-tea bg-tea/10 px-6 !text-base !tracking-[0.08em] !text-tea transition-colors hover:bg-tea/20"
             >
-              The full bench →
+              Dunk one →
             </Link>
             <Link
               href="/witness"
@@ -124,8 +123,8 @@ export function Hero() {
         </div>
 
         <div className="order-1 w-full md:order-2">
-          <DunkStage compact />
-          <p className="fig mt-3">Fig. 1 — the apparatus, live</p>
+          <Plate />
+          <p className="fig mt-3">Fig. 1 — the apparatus</p>
         </div>
       </div>
     </section>

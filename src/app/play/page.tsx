@@ -12,20 +12,19 @@ export const metadata: Metadata = {
 
 export default function Play() {
   return (
-    <main className="flex min-h-dvh flex-col items-center px-5 pb-16 pt-20">
-      <h1 className="display text-act">Go on then.</h1>
-      <p className="mt-2 max-w-sm text-center text-sm text-muted">
-        Tap once to stop the hand and send the biscuit in. Tap again to pull it
-        out. The clock starts the moment it touches the tea.
+    <main className="flex min-h-dvh flex-col items-center px-5 pb-16 pt-16">
+      <h1 className="display text-sub">Go on then.</h1>
+      <p className="mt-1 max-w-sm text-center text-sm text-muted">
+        Tap to send it in. Tap again to pull it out.
       </p>
 
-      <div className="mt-6 w-full max-w-sm">
+      <div className="mt-4 w-full max-w-sm">
         <DunkStage />
       </div>
 
       <Link
         href="/witness"
-        className="underline-draw mt-12 inline-flex min-h-11 items-center text-sm text-muted hover:text-tea"
+        className="underline-draw mt-8 inline-flex min-h-11 items-center text-sm text-muted hover:text-tea"
       >
         Or rule on somebody else&apos;s dunk →
       </Link>

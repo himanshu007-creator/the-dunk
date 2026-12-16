@@ -126,7 +126,7 @@ export function Replay({
         timerSeconds={0}
         cupColor={cupColor ?? DEFAULT_CUP}
         {...(cupText ? { cupText } : {})}
-        className="w-full max-w-[220px] select-none"
+        className="w-full max-w-[160px] select-none"
       />
       {reduced ? (
         <p className="mt-1 text-xs text-muted">

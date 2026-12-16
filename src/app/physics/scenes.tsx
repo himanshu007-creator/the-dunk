@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { MOTION, ScrollTrigger, gsap, useGSAP } from "@/lib/gsap";
+import { MOTION, gsap, useGSAP } from "@/lib/gsap";
 
 /**
  * The story page's moving parts.
@@ -177,49 +177,11 @@ export function EquationScene() {
           .to(`[data-term="${key}"]`, { color: "", scale: 1, duration: 0.2 }, 0)
           .to(`[data-label="${key}"]`, { autoAlpha: 0, y: 6, duration: 0.2 }, 0);
 
-      // Desktop: pin, and walk the four terms as the reader scrolls.
-      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-        // Both hidden to start. Setting only the labels left the solved form
-        // visible before the pin had played, which gave away the payoff.
-        gsap.set("[data-label]", { autoAlpha: 0, y: 6 });
-        gsap.set("[data-solve]", { autoAlpha: 0, y: 10 });
-
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: root.current,
-            start: "top top",
-            // Pixels, not vh: on a phone-sized viewport vh changes when the
-            // address bar hides and the pin distance changes underneath you.
-            // 1100, not 2000: four terms at 500px each is scroll-jacking by
-            // length. The usability work is consistent that a pinned section
-            // is tolerable only when it is SHORT and delivers something, and
-            // 275px a term still reads comfortably.
-            end: "+=1100",
-            pin: true,
-            scrub: 0.6,
-            anticipatePin: 1,
-          },
-        });
-
-        LABELS.forEach(({ key }, i) => {
-          tl.add(light(key), i * 1.2);
-          if (i < LABELS.length - 1) tl.add(dim(key), i * 1.2 + 1);
-        });
-
-        // The scene ends with the figure fully annotated, not with three
-        // labels left hidden. Partly because it is the better final image,
-        // and partly because autoAlpha 0 means visibility: hidden, which
-        // takes a label out of the accessibility tree entirely -- a fact that
-        // only exists mid-timeline is a fact some readers never get.
-        const END = LABELS.length * 1.2;
-        tl.to("[data-label]", { autoAlpha: 1, y: 0, duration: 0.4 }, END);
-        tl.to("[data-part]", { opacity: 1, duration: 0.4 }, END);
-        tl.to("[data-solve]", { autoAlpha: 1, y: 0, duration: 0.5 }, END + 0.2);
-      });
-
-      // Mobile and reduced motion: no pin at all. Everything on, revealed in
-      // place, read top to bottom like any other page.
-      mm.add("(max-width: 767px), (prefers-reduced-motion: reduce)", () => {
+      // No pin, at any width. The figure now lives inside a <details> on a
+      // page whose whole point is that it is short; a pinned, scrubbed
+      // section cannot measure a closed <details> and would hold 1,100px of
+      // empty scroll open on a page that just gave 3,800px of it back.
+      mm.add("(min-width: 1px)", () => {
         gsap.set("[data-label], [data-solve]", { autoAlpha: 1, y: 0 });
         gsap.set("[data-part]", { opacity: 1 });
       });
@@ -230,9 +192,7 @@ export function EquationScene() {
   );
 
   return (
-    // pt-14 clears the fixed header: pinning at "top top" otherwise slides
-    // the first line of the scene underneath it.
-    <div ref={root} className="md:flex md:min-h-dvh md:items-center md:pt-14">
+    <div ref={root}>
       <div className="mx-auto grid w-full max-w-5xl items-center gap-10 md:grid-cols-2">
         <div className="relative mx-auto w-full max-w-[30rem]">
           <div className="mx-auto w-[40%]">
@@ -334,24 +294,9 @@ export function RootTScene() {
         if (mms) mms.textContent = (l * 6).toFixed(2);
       };
 
-      mm.add("(min-width: 768px) and (prefers-reduced-motion: no-preference)", () => {
-        const st = ScrollTrigger.create({
-          trigger: root.current,
-          start: "top top",
-          // Short, for the same reason the equation scene is. See there.
-          end: "+=900",
-          pin: true,
-          scrub: true,
-          anticipatePin: 1,
-          onUpdate: (self) => set(self.progress),
-        });
-        set(0);
-        return () => st.kill();
-      });
-
-      // No pin on a phone, and none for reduced motion: show the end state,
-      // which is the honest one — ten seconds in, fully soaked.
-      mm.add("(max-width: 767px), (prefers-reduced-motion: reduce)", () => set(1));
+      // Shown solved, at every width. See the note on the equation scene:
+      // nothing scrubbed survives being folded into a closed <details>.
+      mm.add("(min-width: 1px)", () => set(1));
 
       return () => mm.revert();
     },
@@ -359,7 +304,7 @@ export function RootTScene() {
   );
 
   return (
-    <div ref={root} className="md:flex md:min-h-dvh md:items-center md:pt-14">
+    <div ref={root}>
       <div className="mx-auto grid w-full max-w-5xl items-center gap-10 md:grid-cols-2">
         <div>
           <h2 className="display text-2xl text-tea">

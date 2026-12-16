@@ -119,6 +119,12 @@ export const IMMERSION_MM: Record<Doctrine, number> = { fisher: 8, plunge: 22 };
  * The swinging hand maps its arc onto this range, so the shallowest tap is
  * still a real dunk and the deepest is still a biscuit rather than a spoon.
  */
+/** What the kettle actually produces, and so the range a reader is judging
+    a temperature against. Not BS 6008's 65-80: this is a real cup going
+    cold, not a laboratory. */
+export const POUR_MIN_C = 58;
+export const POUR_MAX_C = 96;
+
 export const DEPTH_MIN_MM = 4;
 export const DEPTH_MAX_MM = 26;
 
