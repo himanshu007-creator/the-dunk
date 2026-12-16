@@ -95,3 +95,31 @@ export const dunkStages = pgTable("dunk_stages", {
 }, (t) => [
   uniqueIndex("dunk_stages_dunk_stage_idx").on(t.dunkId, t.stage),
 ]);
+
+/**
+ * Every ruling, including the ones that arrived too late to count.
+ *
+ * `dunks.verdict` holds the one that won the claim. This holds all of them,
+ * so a stranger beaten by half a second is on the record as having looked
+ * and formed a view, rather than vanishing. Written by the Registrar, which
+ * never touches `dunks.verdict` — one writer per column is the whole point.
+ */
+export const rulings = pgTable(
+  "rulings",
+  {
+    id: serial("id").primaryKey(),
+    dunkId: text("dunk_id").notNull(),
+    verdict: text("verdict").notNull(),
+    witnessedBy: text("witnessed_by").notNull(),
+    /** Whether this one won the claim in Postgres. At most one per dunk. */
+    first: boolean("first").notNull(),
+    ruledAt: timestamp("ruled_at").notNull().defaultNow(),
+  },
+  (t) => [
+    index("rulings_dunk_idx").on(t.dunkId),
+    // The same person cannot be recorded twice for one dunk. Inngest's event
+    // id already dedupes a double-click for 24h; this is the durable backstop
+    // for a retry landing after that window.
+    uniqueIndex("rulings_dunk_by_idx").on(t.dunkId, t.witnessedBy),
+  ]
+);

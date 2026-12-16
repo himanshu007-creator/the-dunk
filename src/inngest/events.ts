@@ -94,6 +94,15 @@ export const dunkWitnessed = eventType("dunk/witnessed", {
     dunkId: z.string(),
     verdict: z.enum(["survived", "lost"]),
     witnessedBy: z.string().max(40),
+    /**
+     * Whether this ruling won the claim on the row.
+     *
+     * Decided in Postgres, not here: two strangers can press at the same
+     * instant and only one conditional UPDATE can succeed. This field
+     * reports that outcome so the parked run can filter on it rather than
+     * resuming on whichever HTTP request happened to arrive first.
+     */
+    first: z.boolean(),
   }),
 });
 

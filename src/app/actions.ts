@@ -10,6 +10,9 @@ import {
   previewRequested,
   teaWentCold,
 } from "@/inngest/events";
+import { and, eq, isNull } from "drizzle-orm";
+import { db } from "@/db";
+import { dunks } from "@/db/schema";
 import { dunkerId } from "@/lib/dunker";
 import { biscuitById, clampDepthMm } from "@/lib/washburn";
 
@@ -54,17 +57,63 @@ export async function chillTea(dunkId: string) {
   await inngest.send(teaWentCold.create({ dunkId, dunkerId: await dunkerId() }));
 }
 
+/** What happened to a ruling: it counted, or somebody got there first. */
+export type WitnessResult =
+  | { first: true }
+  | { first: false; ruledBy: string; verdict: "survived" | "lost" | null };
+
 /** Day 4 + 12 — the ruling, which is also the experiment's score. */
 export async function witnessDunk(
   dunkId: string,
   verdict: "survived" | "lost",
   witnessedBy: string
-) {
+): Promise<WitnessResult> {
+  const by = witnessedBy.slice(0, 40) || "a stranger";
+
+  // One statement decides the race.
+  //
+  // Postgres is the only arbiter both racers can see, so let it rule rather
+  // than trusting whichever HTTP request reaches Inngest first. Under READ
+  // COMMITTED the second writer blocks on the row lock, re-evaluates this
+  // WHERE against the committed row, finds `verdict` is no longer null and
+  // matches nothing. No transaction, no SELECT ... FOR UPDATE, no advisory
+  // lock, no second source of truth.
+  const [claimed] = await db
+    .update(dunks)
+    .set({ verdict, witnessedBy: by, witnessedAt: new Date() })
+    .where(and(eq(dunks.id, dunkId), isNull(dunks.verdict)))
+    .returning({ id: dunks.id });
+
+  const first = Boolean(claimed);
+
   await inngest.send(
-    dunkWitnessed.create({ dunkId, verdict, witnessedBy: witnessedBy.slice(0, 40) || "a stranger" })
+    dunkWitnessed.create(
+      { dunkId, verdict, witnessedBy: by, first },
+      // The same person double-clicking sends this id twice and Inngest drops
+      // the duplicate. Two DIFFERENT people racing produce different ids and
+      // both arrive, which is the point: the claim above sorts them out.
+      // Different problems, different tools, and they compose.
+      { id: `witness:${dunkId}:${by}` }
+    )
   );
+
   revalidatePath("/witness");
   revalidatePath(`/dunk/${dunkId}`);
+
+  if (first) return { first: true };
+
+  // Beaten. Say by whom, rather than letting the card vanish.
+  const [winner] = await db
+    .select({ by: dunks.witnessedBy, verdict: dunks.verdict })
+    .from(dunks)
+    .where(eq(dunks.id, dunkId))
+    .limit(1);
+
+  return {
+    first: false,
+    ruledBy: winner?.by ?? "somebody",
+    verdict: (winner?.verdict as "survived" | "lost" | null) ?? null,
+  };
 }
 
 /** Day 8 — fired on every slider nudge and collapsed by debounce. */

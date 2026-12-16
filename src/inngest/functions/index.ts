@@ -2,6 +2,7 @@ import { assayPanel } from "./assay-panel";
 import { capillaryService } from "./capillary-service";
 import { crumbLedger } from "./crumb-ledger";
 import { dunk } from "./dunk";
+import { registrar } from "./registrar";
 import { riskPreview } from "./risk-preview";
 import { theKettle } from "./the-kettle";
 
@@ -13,6 +14,7 @@ export const functions = [
   riskPreview,       // Day 8  — debounce
   assayPanel,        // Day 9  — fan-out target
   crumbLedger,       // Day 11 — batchEvents
+  registrar,         // every ruling, including the ones that lost the race
 ];
 
-export { assayPanel, capillaryService, crumbLedger, dunk, riskPreview, theKettle };
+export { assayPanel, capillaryService, crumbLedger, dunk, registrar, riskPreview, theKettle };

@@ -237,7 +237,15 @@ export const dunk = inngest.createFunction(
 
     const witness = await step.waitForEvent("await-the-witness", {
       event: dunkWitnessed,
-      match: "data.dunkId",
+      // Was `match: "data.dunkId"`, which resumes on ANY ruling for this
+      // dunk -- including one that lost the claim in Postgres. The run would
+      // then score the experiment with a verdict the record does not hold.
+      //
+      // `if` sees both events: `event` is this run's trigger, `async` is the
+      // incoming ruling, so the filter can insist on the winner. The two
+      // options are mutually exclusive in the type system, not merely by
+      // convention (ExclusiveKeys, InngestStepTools.d.ts:294).
+      if: "async.data.dunkId == event.data.dunkId && async.data.first == true",
       timeout: "48h",
     });
 
@@ -263,11 +271,12 @@ export const dunk = inngest.createFunction(
 
     const verdict = witness.data.verdict;
 
+    // Note what is NOT set here: verdict, witnessedBy and witnessedAt. The
+    // claim in witnessDunk already wrote them, and that write is what decided
+    // the race. Two writers to one column is the bug being removed; putting
+    // them back here puts the bug back with them.
     await step.run("record-the-verdict", async () => {
       await db.update(dunks).set({
-        verdict,
-        witnessedBy: witness.data.witnessedBy,
-        witnessedAt: new Date(),
         status: verdict === "survived" ? "survived" : "lost",
         settledAt: new Date(),
         scored: true,
