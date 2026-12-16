@@ -27,7 +27,7 @@ export const TWELVE: Rung[] = [
     gag: "Every stage is durable and memoized. The Apparatus does not re-dunk. It cannot.",
     config: `step.run("open-the-record", () => db.insert(dunks)...)`,
     file: "src/inngest/functions/dunk.ts",
-    doc: ref("reference/functions/step-run", 1),
+    doc: ref("durable-execution/primitives/step-run", 1),
   },
   {
     day: 2,
@@ -35,7 +35,7 @@ export const TWELVE: Rung[] = [
     gag: "A biscuit at the bottom of the tea is not a transient fault. There is nothing to retry.",
     config: `throw new NonRetriableError("The biscuit has structurally failed…")`,
     file: "src/inngest/functions/dunk.ts",
-    doc: ref("reference/typescript/functions/errors", 2),
+    doc: ref("durable-execution/guides-and-advanced/error-handling/inngest-errors", 2),
   },
   {
     day: 3,
@@ -43,7 +43,7 @@ export const TWELVE: Rung[] = [
     gag: "Porous-media physics is the least reliable instrument in the kitchen. It is asked up to ten times.",
     config: `step.invoke("measure-capillary-front", { function: capillaryService, timeout: "5m" })`,
     file: "src/inngest/functions/capillary-service.ts",
-    doc: ref("reference/functions/step-invoke", 3),
+    doc: ref("durable-execution/primitives/step-invoke", 3),
   },
   {
     day: 4,
@@ -51,7 +51,7 @@ export const TWELVE: Rung[] = [
     gag: "Structural integrity is an empirical claim. A stranger must observe it, or the biscuit stays in superposition.",
     config: `step.waitForEvent("await-the-witness", { event: dunkWitnessed, match: "data.dunkId", timeout: "48h" })`,
     file: "src/inngest/functions/dunk.ts",
-    doc: ref("reference/functions/step-wait-for-event", 4),
+    doc: ref("durable-execution/primitives/step-waitforevent", 4),
   },
   {
     day: 5,
@@ -59,7 +59,7 @@ export const TWELVE: Rung[] = [
     gag: "The immersion itself. Lose your nerve, or let the tea go cold, and the run is cancelled mid-dunk.",
     config: `step.sleepUntil(\`immerse-\${doctrine}\`, withdrawAt)`,
     file: "src/inngest/functions/dunk.ts",
-    doc: ref("reference/functions/step-sleep-until", 5),
+    doc: ref("durable-execution/guides-and-advanced/cancellation/events", 5),
   },
   {
     day: 6,
@@ -67,7 +67,7 @@ export const TWELVE: Rung[] = [
     gag: "One biscuit per customer. One cup. One mouth.",
     config: `concurrency: [{ scope: "account", key: '"the-apparatus"', limit: 3 }, { key: "event.data.dunkerId", limit: 1 }]`,
     file: "src/inngest/functions/dunk.ts",
-    doc: ref("guides/concurrency", 6),
+    doc: ref("durable-execution/flow-control/concurrency", 6),
   },
   {
     day: 7,
@@ -75,7 +75,7 @@ export const TWELVE: Rung[] = [
     gag: "The Kettle narrates the verdict. A kettle boils only so fast, and so does the free tier.",
     config: `throttle: { limit: 4, period: "10s", burst: 2 }`,
     file: "src/inngest/functions/the-kettle.ts",
-    doc: ref("guides/throttling", 7),
+    doc: ref("durable-execution/flow-control/throttling", 7),
   },
   {
     day: 8,
@@ -83,7 +83,7 @@ export const TWELVE: Rung[] = [
     gag: "Stop fiddling with the temperature. Every slider nudge collapses into one risk preview.",
     config: `debounce: { period: "3s", key: "event.data.dunkerId", timeout: "20s" }`,
     file: "src/inngest/functions/risk-preview.ts",
-    doc: ref("guides/debounce", 8),
+    doc: ref("durable-execution/flow-control/debounce", 8),
   },
   {
     day: 9,
@@ -91,7 +91,7 @@ export const TWELVE: Rung[] = [
     gag: "Twelve assay panellists, each its own run. None of them can answer the question alone.",
     config: `step.sendEvent("summon-the-panel", ASSAY_PROPERTIES.map(...))`,
     file: "src/inngest/functions/assay-panel.ts",
-    doc: ref("guides/fan-out-jobs", 9),
+    doc: ref("durable-execution/guides-and-advanced/patterns/fan-out", 9),
   },
   {
     day: 10,
@@ -99,7 +99,7 @@ export const TWELVE: Rung[] = [
     gag: "The tea is going cold. This is now urgent.",
     config: `priority: { run: "event.data.teaTempC < 55 ? 120 : 0" }`,
     file: "src/inngest/functions/dunk.ts",
-    doc: ref("guides/priority", 10),
+    doc: ref("durable-execution/flow-control/priority", 10),
   },
   {
     day: 11,
@@ -107,7 +107,7 @@ export const TWELVE: Rung[] = [
     gag: "The Crumb Ledger writes five at a time. Twelve measurements become three writes.",
     config: `batchEvents: { maxSize: 5, timeout: "30s" }`,
     file: "src/inngest/functions/crumb-ledger.ts",
-    doc: ref("guides/batching", 11),
+    doc: ref("durable-execution/flow-control/batching", 11),
   },
   {
     day: 12,

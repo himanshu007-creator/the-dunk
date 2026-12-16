@@ -1,185 +1,226 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { Teacup, type CupPhase } from "@/components/teacup";
 import { previewDunk, requestDunk } from "./actions";
 import {
   BISCUITS,
-  DOCTRINE_LABEL,
   criticalSoakMm,
-  safeDunkSeconds,
   soakedMm,
-  type Doctrine,
+  type Biscuit,
 } from "@/lib/washburn";
 
-const DOCTRINES: Doctrine[] = ["fisher", "plunge"];
+/** The event schema accepts 0.5–12 s. Hold longer and it is still 12. */
+const MIN_S = 0.5;
+const MAX_S = 12;
 
 export function Apparatus() {
   const router = useRouter();
-  const [pending, start] = useTransition();
-  const [biscuitId, setBiscuitId] = useState("digestive");
-  const [teaTempC, setTeaTempC] = useState(82);
-  const [seconds, setSeconds] = useState(3);
-  const [name, setName] = useState("");
+  const [, start] = useTransition();
+
+  const [biscuit, setBiscuit] = useState<Biscuit | null>(null);
+  const [tempC, setTempC] = useState(82);
+  const [phase, setPhase] = useState<CupPhase | "sending">("ready");
+  const [held, setHeld] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const biscuit = BISCUITS.find((b) => b.id === biscuitId)!;
-  const critical = criticalSoakMm(biscuit);
+  const startedAt = useRef(0);
+  const frame = useRef(0);
 
-  // Day 8. One event per nudge; Inngest collapses the burst into one preview.
+  // The Apparatus provides the biscuit. Chosen after mount, so the server and
+  // the client cannot disagree about which one — and the pause reads as the
+  // machine making up its mind.
   useEffect(() => {
+    const t = setTimeout(
+      () => setBiscuit(BISCUITS[Math.floor(Math.random() * BISCUITS.length)]),
+      700
+    );
+    return () => clearTimeout(t);
+  }, []);
+
+  // DAY 8 — one event per nudge of the kettle. Inngest collapses the burst.
+  useEffect(() => {
+    if (!biscuit) return;
     const t = setTimeout(() => {
-      void previewDunk({ biscuitId, teaTempC, seconds, doctrine: "fisher" }).catch(() => undefined);
+      void previewDunk({
+        biscuitId: biscuit.id,
+        teaTempC: tempC,
+        seconds: 3,
+        doctrine: "fisher",
+      }).catch(() => undefined);
     }, 150);
     return () => clearTimeout(t);
-  }, [biscuitId, teaTempC, seconds]);
+  }, [biscuit, tempC]);
 
-  const dunk = () =>
+  const begin = useCallback(() => {
+    if (phase !== "ready" || !biscuit) return;
+    setError(null);
+    setPhase("dunking");
+    startedAt.current = performance.now();
+    const tick = () => {
+      setHeld((performance.now() - startedAt.current) / 1000);
+      frame.current = requestAnimationFrame(tick);
+    };
+    frame.current = requestAnimationFrame(tick);
+  }, [phase, biscuit]);
+
+  const release = useCallback(() => {
+    if (phase !== "dunking" || !biscuit) return;
+    cancelAnimationFrame(frame.current);
+
+    const seconds = Math.min(
+      MAX_S,
+      Math.max(MIN_S, (performance.now() - startedAt.current) / 1000)
+    );
+    setHeld(seconds);
+    setPhase("locked");
+
     start(async () => {
-      setError(null);
       try {
         const id = await requestDunk({
-          biscuitId,
-          teaTempC,
-          requestedSeconds: seconds,
-          dunkerName: name.trim() || undefined,
+          biscuitId: biscuit.id,
+          teaTempC: tempC,
+          requestedSeconds: Number(seconds.toFixed(2)),
         });
         router.push(`/dunk/${id}`);
       } catch (e) {
         setError(e instanceof Error ? e.message : "The Apparatus declined.");
+        setPhase("ready");
+        setHeld(0);
       }
     });
+  }, [phase, biscuit, tempC, router]);
+
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  // Hold Space, for anyone not using a pointer.
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === "Space" && !e.repeat) {
+        e.preventDefault();
+        begin();
+      }
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.code === "Space") {
+        e.preventDefault();
+        release();
+      }
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  }, [begin, release]);
+
+  // Visual only, and deliberately indicative rather than exact: the doctrine
+  // has not been drawn yet, so this reads the shallow entry.
+  const soak = biscuit
+    ? soakedMm(biscuit, tempC, Math.max(held, 0.001), "fisher") /
+      criticalSoakMm(biscuit)
+    : 0;
+
+  const cupPhase: CupPhase = phase === "sending" ? "locked" : (phase as CupPhase);
+  const locked = phase === "locked" || phase === "sending";
 
   return (
-    <div className="panel p-5">
-      <div className="grid gap-6 md:grid-cols-[1.1fr_1fr]">
-        <div className="space-y-5">
-          <div>
-            <label className="label" htmlFor="biscuit">
-              Specimen
-            </label>
-            <select
-              id="biscuit"
-              value={biscuitId}
-              onChange={(e) => setBiscuitId(e.target.value)}
-              className="mt-2 w-full border border-line bg-void px-3 py-2 text-sm text-ink outline-none focus:border-tea"
+    <div className="flex flex-col items-center">
+      <Teacup
+        biscuit={biscuit}
+        tempC={tempC}
+        phase={cupPhase}
+        soak={soak}
+        className="w-full max-w-[380px] select-none"
+      />
+
+      {/* The specimen, named. */}
+      <div className="h-16 text-center">
+        <AnimatePresence mode="wait">
+          {biscuit ? (
+            <motion.div
+              key={biscuit.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
             >
-              {BISCUITS.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-            <p className="mt-2 text-xs text-muted">{biscuit.note}</p>
-          </div>
-
-          <div>
-            <div className="flex items-baseline justify-between">
-              <label className="label" htmlFor="temp">
-                Tea temperature
-              </label>
-              <span className="text-sm text-tea">{teaTempC.toFixed(0)} °C</span>
-            </div>
-            <input
-              id="temp"
-              type="range"
-              min={10}
-              max={120}
-              step={1}
-              value={teaTempC}
-              onChange={(e) => setTeaTempC(Number(e.target.value))}
-              className="mt-3"
-            />
-            <p className="mt-2 text-xs text-muted">
-              {teaTempC > 100
-                ? "Above 100 °C this is not tea. It is steam, and you have invented something new."
-                : teaTempC < 40
-                  ? "Below 40 °C this is not tea. It is a souvenir."
-                  : "Hotter tea is thinner tea, and thinner tea wicks faster."}
-            </p>
-          </div>
-
-          <div>
-            <div className="flex items-baseline justify-between">
-              <label className="label" htmlFor="seconds">
-                Intended immersion
-              </label>
-              <span className="text-sm text-tea">{seconds.toFixed(1)} s</span>
-            </div>
-            <input
-              id="seconds"
-              type="range"
-              min={0.5}
-              max={12}
-              step={0.1}
-              value={seconds}
-              onChange={(e) => setSeconds(Number(e.target.value))}
-              className="mt-3"
-            />
-            <p className="mt-2 text-xs text-muted">
-              Your call, your biscuit. The doctrine decides whether you get away with it.
-            </p>
-          </div>
-
-          <div>
-            <label className="label" htmlFor="name">
-              Dunker (optional)
-            </label>
-            <input
-              id="name"
-              value={name}
-              maxLength={40}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="anonymous"
-              className="mt-2 w-full border border-line bg-void px-3 py-2 text-sm text-ink outline-none placeholder:text-muted/60 focus:border-tea"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <p className="label">Predicted, before the Apparatus is told anything</p>
-          <div className="space-y-3">
-            {DOCTRINES.map((d) => {
-              const safe = safeDunkSeconds(biscuit, teaTempC, d);
-              const soak = soakedMm(biscuit, teaTempC, seconds, d);
-              const doomed = soak >= critical;
-              return (
-                <div key={d} className="border border-line p-3">
-                  <div className="flex items-baseline justify-between">
-                    <span className="text-sm">{DOCTRINE_LABEL[d]}</span>
-                    <span className={doomed ? "text-lost text-xs" : "text-survived text-xs"}>
-                      {doomed ? "FAILS" : "HOLDS"}
-                    </span>
-                  </div>
-                  <div className="mt-2 h-1 bg-line">
-                    <div
-                      className={doomed ? "h-1 bg-lost" : "h-1 bg-survived"}
-                      style={{ width: `${Math.min(100, (soak / critical) * 100).toFixed(1)}%` }}
-                    />
-                  </div>
-                  <p className="mt-2 text-xs text-muted">
-                    {soak.toFixed(1)} mm soaked of {critical.toFixed(1)} mm allowed ·{" "}
-                    {safe > 0 ? `${safe.toFixed(2)} s survivable` : "cannot be attempted at all"}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          <button
-            onClick={dunk}
-            disabled={pending}
-            className="w-full border border-tea bg-tea/10 py-4 text-sm tracking-[0.3em] text-tea transition hover:bg-tea/20 disabled:opacity-40"
-          >
-            {pending ? "LOWERING…" : "DUNK"}
-          </button>
-          {error ? <p className="text-xs text-lost">{error}</p> : null}
-          <p className="text-xs text-muted">
-            The doctrine is chosen for you, 50/50, by Day 12&apos;s experiment. You do not get
-            to pick which way your biscuit goes in.
-          </p>
-        </div>
+              <p className="text-sm text-ink">
+                {biscuit.name}
+                <span className="text-muted"> · {biscuit.origin}</span>
+              </p>
+              <p className="mt-1 max-w-sm text-xs text-muted">{biscuit.note}</p>
+            </motion.div>
+          ) : (
+            <motion.p
+              key="choosing"
+              className="label steeping"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+            >
+              the apparatus is choosing a biscuit…
+            </motion.p>
+          )}
+        </AnimatePresence>
       </div>
+
+      {/* The kettle. */}
+      <div className="mt-2 w-full max-w-sm">
+        <div className="flex items-baseline justify-between">
+          <label className="label" htmlFor="kettle">
+            Kettle
+          </label>
+          <span className="text-sm text-tea">{tempC} °C</span>
+        </div>
+        <input
+          id="kettle"
+          type="range"
+          min={10}
+          max={120}
+          step={1}
+          value={tempC}
+          disabled={locked}
+          onChange={(e) => setTempC(Number(e.target.value))}
+          className="mt-3 disabled:opacity-40"
+        />
+        <p className="mt-2 h-8 text-xs text-muted">
+          {tempC > 100
+            ? "Above 100 °C this is not tea. It is steam, and you have invented something new."
+            : tempC < 40
+              ? "Below 40 °C this is not tea. It is a souvenir."
+              : "Hotter tea is thinner tea, and thinner tea wicks faster."}
+        </p>
+      </div>
+
+      {/* The act. */}
+      <button
+        type="button"
+        disabled={!biscuit || locked}
+        onPointerDown={begin}
+        onPointerUp={release}
+        onPointerLeave={release}
+        onPointerCancel={release}
+        onContextMenu={(e) => e.preventDefault()}
+        className="mt-4 w-full max-w-sm touch-none select-none border border-tea bg-tea/10 py-5 text-sm tracking-[0.3em] text-tea transition hover:bg-tea/20 active:bg-tea/30 disabled:opacity-40"
+      >
+        {phase === "dunking"
+          ? `${held.toFixed(1)} s — LET GO`
+          : locked
+            ? "COMMITTED"
+            : "HOLD TO DUNK"}
+      </button>
+
+      <p className="mt-3 h-8 max-w-sm text-center text-xs text-muted">
+        {error ? (
+          <span className="text-lost">{error}</span>
+        ) : locked ? (
+          "The biscuit has left your hand. Nothing can be adjusted now."
+        ) : (
+          "Hold the button, or the space bar. Let go and you are committed — the doctrine is drawn for you, 50/50, and you do not get to pick."
+        )}
+      </p>
     </div>
   );
 }

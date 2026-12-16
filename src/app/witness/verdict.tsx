@@ -21,16 +21,16 @@ export function Verdict({ dunkId }: { dunkId: string }) {
       <button
         disabled={pending}
         onClick={() => rule("survived")}
-        className="border border-survived/60 px-3 py-1 text-xs text-survived hover:bg-survived/10 disabled:opacity-40"
+        className="border border-survived/60 px-4 py-1.5 text-xs tracking-widest text-survived hover:bg-survived/10 disabled:opacity-40"
       >
-        SURVIVED
+        IT HELD
       </button>
       <button
         disabled={pending}
         onClick={() => rule("lost")}
-        className="border border-lost/60 px-3 py-1 text-xs text-lost hover:bg-lost/10 disabled:opacity-40"
+        className="border border-lost/60 px-4 py-1.5 text-xs tracking-widest text-lost hover:bg-lost/10 disabled:opacity-40"
       >
-        LOST
+        IT BROKE
       </button>
     </div>
   );

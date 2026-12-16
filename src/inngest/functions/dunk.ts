@@ -285,8 +285,13 @@ export const dunk = inngest.createFunction(
     // ---------------------------------------------------------------------
     // DAY 2, the headline. A biscuit at the bottom of a cup of tea cannot be
     // recovered, compensated or rolled back. There is no retry that helps.
+    //
+    // This keys off the physics, not the ruling. Whether the biscuit is in
+    // fact at the bottom of the tea is a question about the biscuit; what a
+    // stranger believed about it is a separate question, and the stranger is
+    // allowed to be wrong. The run fails when the biscuit failed.
     // ---------------------------------------------------------------------
-    if (verdict === "lost") {
+    if (!outcome.survived) {
       throw new NonRetriableError(
         "The biscuit has structurally failed and is now at the bottom of the tea. This cannot be retried."
       );
@@ -295,6 +300,8 @@ export const dunk = inngest.createFunction(
     return {
       dunkId,
       verdict,
+      predictedSurvival: outcome.survived,
+      reviewerWasWrong: (verdict === "survived") !== outcome.survived,
       variant,
       doctrine: DOCTRINE_LABEL[doctrine],
         immersionSeconds: immersion.seconds,

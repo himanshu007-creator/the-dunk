@@ -1,3 +1,14 @@
+/*
+ * Rank lottie-react's own defaults below everything here.
+ *
+ * It wraps its styles in @layer lottie-react. A layer first seen after
+ * Tailwind's own would outrank every utility, so h-48 w-48 on a <Lottie>
+ * would lose and the animation would fill the page. Declaring the layer
+ * before Tailwind loads puts it at the bottom of the ladder, which is what
+ * the library documents.
+ */
+@layer lottie-react;
+
 @import "tailwindcss";
 
 @theme {

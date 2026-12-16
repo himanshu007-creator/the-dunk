@@ -9,8 +9,8 @@ export const metadata: Metadata = {
 };
 
 const NAV = [
-  ["/", "apparatus"],
-  ["/witness", "witness"],
+  ["/", "the cup"],
+  ["/witness", "review bench"],
 ] as const;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

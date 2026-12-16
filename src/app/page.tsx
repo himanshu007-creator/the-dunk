@@ -1,23 +1,15 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Apparatus } from "./apparatus";
-import { recentDunks, tally } from "@/db/queries";
+import { recentDunks, reviewerAccuracy, tally } from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
 
 export default function Home() {
   return (
-    <main className="mx-auto max-w-5xl px-5 py-10">
-      <h1 className="text-2xl tracking-[0.2em] text-ink">THE DUNK</h1>
-      <p className="mt-2 max-w-2xl text-sm text-muted">
-        One biscuit. Twelve primitives. No second chances. Dunking a biscuit in tea, routed
-        through every durable primitive Inngest has, and settled by a stranger.
-      </p>
+    <main className="mx-auto max-w-3xl px-5 pb-10 pt-6">
+      <Apparatus />
 
-      <div className="mt-8">
-        <Apparatus />
-      </div>
-
-      <Suspense fallback={<p className="label mt-10 steeping">reading the ledger…</p>}>
+      <Suspense fallback={<p className="label steeping mt-12">reading the ledger…</p>}>
         <Ledger />
       </Suspense>
     </main>
@@ -25,25 +17,40 @@ export default function Home() {
 }
 
 async function Ledger() {
-  const [counts, recent] = await Promise.all([tally(), recentDunks(8)]);
+  const [counts, accuracy, recent] = await Promise.all([
+    tally(),
+    reviewerAccuracy(),
+    recentDunks(6),
+  ]);
+
+  const stats: [string, string][] = [
+    ["dunks attempted", String(counts.attempted)],
+    ["biscuits lost", String(counts.lost)],
+    ["measurements", String(counts.measurements)],
+    ["ledger writes", String(counts.ledgerWrites)],
+    [
+      "reviewers correct",
+      accuracy.ruled > 0 ? `${Math.round((accuracy.agreed / accuracy.ruled) * 100)}%` : "—",
+    ],
+    ["strangers consulted", String(accuracy.ruled)],
+  ];
 
   return (
-    <section className="mt-10">
-      <div className="grid grid-cols-2 gap-px bg-line md:grid-cols-4">
-        {[
-          ["dunks attempted", counts.attempted],
-          ["biscuits lost", counts.lost],
-          ["measurements", counts.measurements],
-          ["ledger writes", counts.ledgerWrites],
-        ].map(([label, value]) => (
-          <div key={String(label)} className="bg-void p-4">
+    <section className="mt-14">
+      <div className="grid grid-cols-2 gap-px bg-line md:grid-cols-3">
+        {stats.map(([label, value]) => (
+          <div key={label} className="bg-void p-4">
             <p className="label">{label}</p>
-            <p className="mt-1 text-xl text-tea">{String(value)}</p>
+            <p className="mt-1 text-xl text-tea">{value}</p>
           </div>
         ))}
       </div>
+      <p className="mt-3 text-xs text-muted">
+        Twelve measurements per dunk, committed in three writes. Strangers are
+        scored against the physics, and the physics does not care who is offended.
+      </p>
 
-      <p className="label mt-8">Recent dunks</p>
+      <p className="label mt-10">Recent dunks</p>
       <ul className="mt-3 divide-y divide-line border border-line">
         {recent.length === 0 ? (
           <li className="p-4 text-sm text-muted">Nothing has been dunked yet.</li>
@@ -56,14 +63,14 @@ async function Ledger() {
               </Link>
               <span
                 className={
-                  d.verdict === "lost"
+                  d.predictedSurvival === false
                     ? "text-lost text-xs"
-                    : d.verdict === "survived"
+                    : d.predictedSurvival === true
                       ? "text-survived text-xs"
                       : "text-muted text-xs"
                 }
               >
-                {d.verdict ?? d.status}
+                {d.predictedSurvival === null ? d.status : d.predictedSurvival ? "held" : "lost"}
               </span>
             </li>
           ))
