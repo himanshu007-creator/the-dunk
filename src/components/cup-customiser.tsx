@@ -101,7 +101,7 @@ export function CupCustomiser({
         disabled={disabled}
         placeholder="WORLD'S OKAYEST"
         onChange={(e) => onChange({ ...cup, text: e.target.value })}
-        className="mt-2 w-full border border-edge bg-void px-3 py-2 text-sm outline-none placeholder:text-muted/50 focus:border-tea disabled:opacity-40"
+        className="mt-2 w-full border border-edge bg-void px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-tea disabled:opacity-40"
       />
     </section>
   );

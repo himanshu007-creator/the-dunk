@@ -37,7 +37,7 @@ function HowItWent() {
     <section aria-labelledby="how-heading" className="sheet border-t border-line py-16">
       <div className="wide">
         <p className="label">What actually happens</p>
-        <h2 id="how-heading" className="display d-act mt-1 text-act">
+        <h2 id="how-heading" data-split className="display d-act mt-1 text-act">
           It is a biscuit. We took it seriously.
         </h2>
       </div>
@@ -48,7 +48,7 @@ function HowItWent() {
             {
               n: "1",
               t: "You dunk",
-              d: "You pick the depth and the time. The biscuit is chosen for you — you do not get to pick a safe one.",
+              d: "You pick the depth and the time. The biscuit is chosen for you, so you do not get to pick a safe one.",
             },
             {
               n: "2",
@@ -94,7 +94,7 @@ function HowItWent() {
           <p className="text-sm text-muted">
             This whole thing exists because Inngest asked for one gloriously
             overengineered workflow that does something very simple. Every
-            primitive below is load-bearing — remove any one of them and the
+            primitive below is load-bearing. Remove any one of them and the
             biscuit never gets a verdict.
           </p>
           <TwelveRail />
@@ -124,12 +124,12 @@ async function Ledger() {
     <section aria-labelledby="ledger-heading" className="sheet rule-double py-16">
       <div className="wide">
         <p className="label">The ledger</p>
-        <h2 id="ledger-heading" className="display d-act mt-1 text-act">
+        <h2 id="ledger-heading" data-split className="display d-act mt-1 text-act">
           Everything that has ever been dunked here
         </h2>
       </div>
 
-      <div className="full mt-10">
+      <div className="wide mt-10">
         <Reveal className="grid grid-cols-2 gap-px bg-line md:grid-cols-4" stagger={0.06}>
           {stats.map(({ label, value, suffix }) => (
             <div key={label} className="bg-void px-5 py-6">
@@ -145,7 +145,7 @@ async function Ledger() {
         {/* Events, not totals.
             A round number reads as marketing; a row with a timestamp, a
             duration and a unit reads as a database, because that is what it
-            is. Every value here is a real column from a real run — nothing
+            is. Every value here is a real column from a real run. Nothing
             on this page is ever invented, which besides being the decent
             thing is also now a regulated matter. */}
         <h3 className="label mt-10">The last few, as they happened</h3>
@@ -224,7 +224,7 @@ function Questions() {
     <section aria-labelledby="faq-heading" className="sheet rule-double py-16">
       <div className="wide">
         <p className="label">Asked often</p>
-        <h2 id="faq-heading" className="display d-act mt-1 text-act">
+        <h2 id="faq-heading" data-split className="display d-act mt-1 text-act">
           Questions about dunking
         </h2>
       </div>

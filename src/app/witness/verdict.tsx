@@ -27,7 +27,7 @@ export function Verdict({ dunkId }: { dunkId: string }) {
         {result.verdict ? (
           <>
             {" "}
-            — they said it{" "}
+            : they said it{" "}
             <span className={result.verdict === "survived" ? "text-survived" : "text-lost"}>
               {result.verdict === "survived" ? "held" : "broke"}
             </span>
@@ -55,7 +55,7 @@ export function Verdict({ dunkId }: { dunkId: string }) {
         onChange={(e) => setBy(e.target.value)}
         placeholder="your name"
         aria-label="Your name"
-        className="min-h-11 border border-edge bg-void px-3 py-2 text-sm outline-none placeholder:text-muted/60 focus:border-tea"
+        className="min-h-11 border border-edge bg-void px-3 py-2 text-sm outline-none placeholder:text-muted focus:border-tea"
       />
       <button
         disabled={pending}

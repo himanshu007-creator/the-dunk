@@ -70,14 +70,14 @@ function PoreFigure() {
     >
       <defs>
         <linearGradient id="pore-tea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#a5661f" />
-          <stop offset="100%" stopColor="#7a451a" />
+          <stop offset="0%" stopColor="var(--art-tea-light)" />
+          <stop offset="100%" stopColor="var(--art-tea)" />
         </linearGradient>
       </defs>
 
       {/* The crumb either side of one pore. */}
-      <rect x="40" y="16" width="70" height="198" fill="#cdbfa4" />
-      <rect x="190" y="16" width="70" height="198" fill="#cdbfa4" />
+      <rect x="40" y="16" width="70" height="198" fill="var(--art-pore)" />
+      <rect x="190" y="16" width="70" height="198" fill="var(--art-pore)" />
 
       {/* Tea, and the meniscus that is pulling it up. */}
       <path
@@ -89,22 +89,22 @@ function PoreFigure() {
         data-part="meniscus"
         d="M110 118 Q150 138 190 118"
         fill="none"
-        stroke="#8a5a18"
+        stroke="var(--color-tea-bright)"
         strokeWidth="2.5"
       />
 
       {/* gamma — the surface pulling itself in, at the meniscus. */}
       <g data-part="gamma" opacity="0.35">
-        <path d="M118 121 l-9 -7" stroke="#8a5a18" strokeWidth="2" fill="none" />
-        <path d="M182 121 l9 -7" stroke="#8a5a18" strokeWidth="2" fill="none" />
-        <circle cx="109" cy="114" r="2.5" fill="#8a5a18" />
-        <circle cx="191" cy="114" r="2.5" fill="#8a5a18" />
+        <path d="M118 121 l-9 -7" stroke="var(--color-tea-bright)" strokeWidth="2" fill="none" />
+        <path d="M182 121 l9 -7" stroke="var(--color-tea-bright)" strokeWidth="2" fill="none" />
+        <circle cx="109" cy="114" r="2.5" fill="var(--color-tea-bright)" />
+        <circle cx="191" cy="114" r="2.5" fill="var(--color-tea-bright)" />
       </g>
 
       {/* D — the gap itself. */}
       <g data-part="D" opacity="0.35">
-        <path d="M110 56 H190" stroke="#2b5e6a" strokeWidth="1.5" />
-        <path d="M110 51 v10 M190 51 v10" stroke="#2b5e6a" strokeWidth="1.5" />
+        <path d="M110 56 H190" stroke="var(--color-steam)" strokeWidth="1.5" />
+        <path d="M110 51 v10 M190 51 v10" stroke="var(--color-steam)" strokeWidth="1.5" />
       </g>
 
       {/* theta — where the liquid meets the wall. */}
@@ -112,19 +112,19 @@ function PoreFigure() {
         <path
           d="M110 156 A 38 38 0 0 0 133 127"
           fill="none"
-          stroke="#396130"
+          stroke="var(--color-survived)"
           strokeWidth="2"
         />
-        <path d="M110 118 v42" stroke="#396130" strokeWidth="1.4" strokeDasharray="3 3" />
+        <path d="M110 118 v42" stroke="var(--color-survived)" strokeWidth="1.4" strokeDasharray="3 3" />
       </g>
 
       {/* eta — the liquid resisting being dragged up. */}
       <g data-part="eta" opacity="0.35">
-        <path d="M122 176 H178 M126 190 H174 M130 204 H170" stroke="#9c7a44" strokeWidth="1.5" />
+        <path d="M122 176 H178 M126 190 H174 M130 204 H170" stroke="var(--art-crumb-dark)" strokeWidth="1.5" />
       </g>
 
       {/* Walls last, so nothing overlaps them. */}
-      <path d="M110 16 V214 M190 16 V214" stroke="#1c1814" strokeWidth="2" />
+      <path d="M110 16 V214 M190 16 V214" stroke="var(--art-ink)" strokeWidth="2" />
     </svg>
   );
 }
@@ -155,11 +155,19 @@ export function EquationScene() {
     () => {
       const mm = gsap.matchMedia();
 
+      // Read the live token rather than hardcoding the amber. GSAP cannot
+      // interpolate a var() string — it would snap — so resolve it once
+      // here and let the tween run on a real colour.
+      const lit =
+        getComputedStyle(document.documentElement)
+          .getPropertyValue("--color-tea-bright")
+          .trim() || "#8a5a18";
+
       const light = (key: string) =>
         gsap
           .timeline()
           .to(`[data-part="${key}"]`, { opacity: 1, duration: 0.2 }, 0)
-          .to(`[data-term="${key}"]`, { color: "#8a5a18", scale: 1.12, duration: 0.2 }, 0)
+          .to(`[data-term="${key}"]`, { color: lit, scale: 1.12, duration: 0.2 }, 0)
           .to(`[data-label="${key}"]`, { autoAlpha: 1, y: 0, duration: 0.25 }, 0);
 
       const dim = (key: string) =>
@@ -279,7 +287,7 @@ export function EquationScene() {
             </p>
             <p className="mt-3 text-sm leading-relaxed">
               Washburn asks how far the tea got. A dunker asks how long they
-              have. Same equation, solved for the other letter — and that is
+              have. Same equation, solved for the other letter, and that is
               the number this site puts a stopwatch on.
             </p>
           </div>
@@ -387,9 +395,9 @@ export function RootTScene() {
 
         <div className="flex items-end gap-5">
           <svg viewBox="-16 -14 334 192" className="h-auto w-full max-w-sm" aria-hidden="true">
-            <path d="M0 150 H300 M0 0 V150" stroke="#8a7c60" strokeWidth="1.5" fill="none" />
-            <path data-curve d="" fill="none" stroke="#8a5a18" strokeWidth="2.5" />
-            <circle data-dot cx="0" cy="150" r="5" fill="#8a5a18" />
+            <path d="M0 150 H300 M0 0 V150" stroke="var(--color-edge)" strokeWidth="1.5" fill="none" />
+            <path data-curve d="" fill="none" stroke="var(--color-tea-bright)" strokeWidth="2.5" />
+            <circle data-dot cx="0" cy="150" r="5" fill="var(--color-tea-bright)" />
             <text x="300" y="166" textAnchor="end" className="fill-muted" fontSize="10">
               time →
             </text>
@@ -400,9 +408,9 @@ export function RootTScene() {
 
           {/* The same number, on a biscuit, because a curve is not a biscuit. */}
           <svg viewBox="0 28 48 62" className="h-28 w-auto shrink-0 sm:h-40" aria-hidden="true">
-            <rect x="6" y="32" width="36" height="54" rx="3" fill="#dcc49a" />
-            <rect data-wet x="6" y="85.5" width="36" height="0.5" rx="2" fill="#7a451a" />
-            <rect x="6" y="32" width="36" height="54" rx="3" fill="none" stroke="#1c1814" strokeWidth="1" />
+            <rect x="6" y="32" width="36" height="54" rx="3" fill="var(--art-crumb)" />
+            <rect data-wet x="6" y="85.5" width="36" height="0.5" rx="2" fill="var(--art-tea)" />
+            <rect x="6" y="32" width="36" height="54" rx="3" fill="none" stroke="var(--art-ink)" strokeWidth="1" />
           </svg>
         </div>
       </div>

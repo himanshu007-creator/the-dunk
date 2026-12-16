@@ -98,6 +98,88 @@
 /* ------------------------------------------------------------------ */
 :root {
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+
+  /* Texture, per theme. One SVG, two sets of numbers: a second data-URI
+     would be a second thing to keep in sync and would rasterise twice. */
+  --grain-opacity: 0.055;
+  --vignette: 92 83 69;   /* warm grey: the edge of a scanned page */
+  --vignette-mid: 0.07;
+  --vignette-edge: 0.14;
+
+  /* Artwork. The SVGs carry no hex of their own any more, so the cup, the
+     biscuit and the physics scenes follow the theme like everything else.
+     The share card, the favicon and the certificate deliberately do NOT:
+     they are generated without knowing the reader's theme, and a
+     certificate is a printed artefact. */
+  --art-ink: #1c1814;        /* every contour line */
+  --art-paper: #faf6ee;      /* the porcelain of the cup */
+  --art-crumb: #dcc49a;      /* a biscuit, unsoaked */
+  --art-crumb-dark: #c9a06a; /* its shaded side */
+  --art-tea: #6b3f16;        /* tea in the glass */
+  --art-tea-light: #8a5a18;  /* its lit surface */
+  --art-steam: #7f9aa3;
+  --art-shadow: #8a7c60;     /* cast shadow on the bench */
+  --art-shadow-alpha: 0.32;
+  --art-pore: #cdbfa4;       /* pore walls in the physics scenes */
+  --art-rule: #c9bda3;       /* hairlines inside a drawing */
+}
+
+/* ------------------------------------------------------------------ */
+/* LAMPLIT PAPER                                                       */
+/*                                                                      */
+/* The same sheet after dark, not a different design language. Measured */
+/* against ALL THREE surfaces (sheet #17120d / raised #201a13 / sunk     */
+/* #110d09), because pass 5 shipped a 4.44 by checking only two.        */
+/*                                                                      */
+/* Deliberately NOT nested in @media or @theme: @theme cannot be nested, */
+/* and an unlayered block outranks @layer theme without any specificity  */
+/* games. Deliberately NOT light-dark(): Lightning CSS is in this        */
+/* pipeline and its polyfill emits a whole declaration value, while this */
+/* codebase wraps colours in color-mix() throughout.                     */
+/* ------------------------------------------------------------------ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-void: #17120d;        /* page */
+  --color-panel: #201a13;       /* raised surface */
+  --color-sunk: #110d09;        /* recessed surface */
+  --color-line: #352c20;        /* 1.44:1 — decorative hairlines only */
+  --color-edge: #7e6f54;        /*  3.52:1 worst surface */
+
+  --color-ink: #ece2cd;         /* 13.40:1 */
+  --color-muted: #a1947e;       /*  5.79:1 */
+  --color-tea: #d9a04a;         /*  7.45:1 */
+  --color-tea-bright: #e8b968;  /*  9.50:1 */
+  --color-steam: #7db3c0;       /*  7.45:1 */
+  --color-survived: #8cbf72;    /*  8.05:1 */
+  --color-lost: #e4705a;        /*  5.55:1 */
+  --color-porcelain: #f3ece0;
+
+  /* Half the opacity. The same mid-grey tile is almost entirely DARKER
+     than cream paper but almost entirely LIGHTER than a dark one, so it
+     reads stronger per unit opacity. Tuned by eye: there is no measured
+     guidance on grain density by background lightness. */
+  --grain-opacity: 0.028;
+
+  /* The hue has to change, not just the amount. Warm grey over a dark
+     sheet LIGHTENS the corners, which is the radial-glow-on-near-black
+     tell this file already warns about above. A dark page falls off to
+     black. */
+  --vignette: 0 0 0;
+  --vignette-mid: 0.18;
+  --vignette-edge: 0.36;
+
+  --art-ink: #ece2cd;
+  --art-paper: #241d15;
+  --art-crumb: #7a5f3a;
+  --art-crumb-dark: #5d4729;
+  --art-tea: #c08b3c;
+  --art-tea-light: #d9a04a;
+  --art-steam: #7db3c0;
+  --art-shadow: #000000;
+  --art-shadow-alpha: 0.5;
+  --art-pore: #4a3c28;
+  --art-rule: #352c20;
 }
 
 /* Animatable Fraunces axes. An UNREGISTERED custom property cannot be
@@ -118,6 +200,8 @@
 
 @layer base {
   html {
+    /* Light here, dark on the unlayered :root[data-theme="dark"] above, so
+       range inputs and scrollbars follow the theme rather than the OS. */
     color-scheme: light;
     -webkit-tap-highlight-color: transparent;
   }
@@ -144,7 +228,7 @@
     pointer-events: none;
     background-image: var(--grain);
     background-size: 180px 180px;
-    opacity: 0.055;
+    opacity: var(--grain-opacity);
   }
 
   /* The edge darkening of a scanned sheet. This REPLACES the old radial
@@ -160,8 +244,8 @@
     background: radial-gradient(
       130% 100% at 50% 40%,
       transparent 52%,
-      rgba(92, 83, 69, 0.07) 84%,
-      rgba(92, 83, 69, 0.14) 100%
+      rgb(var(--vignette) / var(--vignette-mid)) 84%,
+      rgb(var(--vignette) / var(--vignette-edge)) 100%
     );
   }
 
@@ -240,6 +324,10 @@
   }
   & > .full {
     grid-column: full;
+    /* Full bleed still stops at the page margin. Without this a table of
+       numbers runs under the scrollbar while the heading above it sits
+       inset, which reads as a bug rather than a decision. */
+    padding-inline: 1.25rem;
   }
   & > .margin {
     grid-column: text-end / wide-end;

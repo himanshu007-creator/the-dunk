@@ -133,7 +133,7 @@ export function Reveal({
           biscuit={biscuit ?? null}
           tempC={tempC}
           phase="locked"
-          soak={Math.min(1, soakedMm / criticalMm)}
+          soak={Math.min(1, soakedMm / (criticalMm || 1))}
           broken={!predictedSurvival}
           cupColor={cupColor ?? DEFAULT_CUP}
           {...(cupText ? { cupText } : {})}

@@ -1,5 +1,7 @@
+import { Interactions } from "@/components/interactions";
 import { SoundToggle } from "@/components/sound-toggle";
 import { Splash } from "@/components/splash";
+import { ThemeBoot, ThemeToggle } from "@/components/theme";
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Martian_Mono } from "next/font/google";
 import localFont from "next/font/local";
@@ -72,8 +74,10 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
+  // One plain value, not a media array: `media` follows the OS rather than
+  // the reader's override. ThemeToggle rewrites it from the live palette.
   themeColor: "#efe7d6",
-  colorScheme: "light",
+  colorScheme: "light dark",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -132,8 +136,9 @@ const NAV = [
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${display.variable} ${text.variable} ${mono.variable}`}>
+    <html lang="en-GB" suppressHydrationWarning className={`${display.variable} ${text.variable} ${mono.variable}`}>
       <body className="min-h-dvh antialiased">
+        <ThemeBoot />
         <script
           type="application/ld+json"
           // eslint-disable-next-line react/no-danger -- our own object, serialised here.
@@ -181,6 +186,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </Link>
               {/* The way back in for anyone who dismissed the splash quietly,
                   and the way out for anyone who did not. */}
+              <ThemeToggle />
               <SoundToggle />
             </nav>
           </div>
@@ -211,6 +217,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </p>
           </div>
         </footer>
+        <Interactions />
         <Splash />
       </body>
     </html>

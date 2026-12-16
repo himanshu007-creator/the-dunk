@@ -65,7 +65,7 @@ export function Panel({
       <p className="label border-b border-line px-4 py-2.5">
         Panel findings — {findings.length} shown, committed in {ledgerWrites}{" "}
         write{ledgerWrites === 1 ? "" : "s"}
-        <span className="ml-2 normal-case tracking-normal text-muted/70">
+        <span className="ml-2 normal-case tracking-normal text-muted">
           · one is withheld from reviewers
         </span>
       </p>

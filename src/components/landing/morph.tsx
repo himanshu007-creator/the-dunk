@@ -91,7 +91,7 @@ export function Morph() {
     <section ref={root} aria-labelledby="morph-heading" className="rule-double sheet py-16">
       <div className="wide">
         <p className="label">Ten biscuits, one cup</p>
-        <h2 id="morph-heading" className="display d-act mt-1 text-act">
+        <h2 id="morph-heading" data-split className="display d-act mt-1 text-act">
           The Apparatus picks. You do not.
         </h2>
         <p className="mt-4 max-w-[46ch] text-muted">
@@ -113,23 +113,23 @@ export function Morph() {
             >
               <defs>
                 <radialGradient id="morph-crumb" cx="38%" cy="32%" r="78%">
-                  <stop offset="0%" stopColor="#e8cfa6" />
-                  <stop offset="58%" stopColor="#cda869" />
-                  <stop offset="100%" stopColor="#9c7a44" />
+                  <stop offset="0%" stopColor="var(--art-crumb)" />
+                  <stop offset="58%" stopColor="var(--art-crumb-dark)" />
+                  <stop offset="100%" stopColor="var(--art-crumb-dark)" />
                 </radialGradient>
               </defs>
               <path
                 data-morph
                 d={BISCUIT_SHAPES.digestive}
                 fill="url(#morph-crumb)"
-                stroke="#1c1814"
+                stroke="var(--art-ink)"
                 strokeWidth="2.5"
                 strokeLinejoin="round"
               />
               {/* Docker holes, so it reads as a biscuit and not a disc. Kept
                   well inside r=34 of centre: the smallest silhouette in the
                   set is the Rich Tea at r=52, so they never spill mid-morph. */}
-              <g fill="#1c1814" opacity="0.34">
+              <g fill="var(--art-ink)" opacity="0.34">
                 {[
                   [86, 78], [118, 86], [78, 110], [112, 118], [96, 100], [126, 68],
                 ].map(([cx, cy]) => (

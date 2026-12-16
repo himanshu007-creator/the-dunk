@@ -252,7 +252,7 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
               <code className="mt-1 block overflow-x-auto text-xs text-steam sm:pl-[6.75rem]">
                 {rung.config}
               </code>
-              <p className="mt-1 text-xs text-muted/70 sm:pl-[6.75rem]">{rung.file}</p>
+              <p className="mt-1 text-xs text-muted sm:pl-[6.75rem]">{rung.file}</p>
             </li>
           );
         })}
