@@ -98,8 +98,8 @@ export default function Physics() {
         <p className="mt-4 text-muted" data-rise>
           Which is why Fisher&apos;s advice was about geometry, not timing. Hold
           it by the edge, enter at a shallow angle, wet the lower face only.
-          That is just a smaller immersion depth — try 8 mm against 22 mm on the
-          bench above — and it is worth roughly an order of magnitude.
+          That is just a smaller immersion depth. Try 8 mm against 22 mm on the
+          bench above: it is worth roughly an order of magnitude.
         </p>
         <aside className="margin mt-4">
           Every immersion time on this site is computed from these equations.
@@ -332,7 +332,7 @@ export default function Physics() {
               <strong className="text-ink">
                 No peer-reviewed source states an optimal dunk time in seconds.
               </strong>{" "}
-              Figures of that kind circulate widely — three and a half to five
+              Figures of that kind circulate widely, three and a half to five
               seconds, attributed to Fisher. They trace back to a
               manufacturer-funded project that was never published and to a
               column about that project. Every time on this site is computed, not

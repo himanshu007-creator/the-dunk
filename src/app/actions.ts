@@ -116,13 +116,32 @@ export async function witnessDunk(
   };
 }
 
-/** Day 8 — fired on every slider nudge and collapsed by debounce. */
+/**
+ * Day 8. Fired on every slider nudge and collapsed by debounce.
+ *
+ * Swallows its own failure, which none of the actions above do.
+ *
+ * This one is a demonstration of debouncing, not a step in anybody's dunk:
+ * it fires on mount and on every nudge of a control, and nothing on the page
+ * reads its result. When it throws -- and with no INNGEST_EVENT_KEY set,
+ * inngest.send() throws on the first call -- Next.js answers the Server
+ * Action request with a 500, so simply opening /play logged a server error
+ * on a page that was working perfectly well. A failure nobody is waiting on
+ * should not be reported to somebody who is not waiting for it.
+ *
+ * The sends that matter still throw. Losing a preview costs a debounce
+ * demonstration; losing a dunk costs the dunk.
+ */
 export async function previewDunk(input: {
   biscuitId: string;
   teaTempC: number;
   seconds: number;
   immersionMm: number;
 }) {
-  await inngest.send(previewRequested.create({ dunkerId: await dunkerId(), ...input }));
+  try {
+    await inngest.send(previewRequested.create({ dunkerId: await dunkerId(), ...input }));
+  } catch (e) {
+    console.error("preview not sent", e);
+  }
 }
 

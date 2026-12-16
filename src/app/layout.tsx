@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { GitHubLink, StarCount } from "@/components/github-link";
 import { Interactions } from "@/components/interactions";
 import { SoundToggle } from "@/components/sound-toggle";
 import { Splash } from "@/components/splash";
@@ -43,7 +45,7 @@ const text = localFont({
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: `${SITE_NAME} — ${TAGLINE}`,
+    default: `${SITE_NAME}: ${TAGLINE}`,
     template: `%s · ${SITE_NAME}`,
   },
   description: DESCRIPTION,
@@ -55,14 +57,14 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
-    title: `${SITE_NAME} — ${TAGLINE}`,
+    title: `${SITE_NAME}: ${TAGLINE}`,
     description: DESCRIPTION,
     url: SITE_URL,
     locale: "en_GB",
   },
   twitter: {
     card: "summary_large_image",
-    title: `${SITE_NAME} — ${TAGLINE}`,
+    title: `${SITE_NAME}: ${TAGLINE}`,
     description: DESCRIPTION,
   },
   robots: {
@@ -184,6 +186,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               >
                 dunk one
               </Link>
+              {/* The source, since the rules require it public and half the
+                  people who like this will want to read it. The count streams
+                  in behind its own boundary -- the header must not wait on
+                  github.com, and if that request never lands the link is
+                  simply a link. */}
+              <GitHubLink
+                count={
+                  <Suspense fallback={null}>
+                    <StarCount />
+                  </Suspense>
+                }
+              />
               {/* The way back in for anyone who dismissed the splash quietly,
                   and the way out for anyone who did not. */}
               <ThemeToggle />

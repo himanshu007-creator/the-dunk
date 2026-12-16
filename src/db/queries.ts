@@ -1,4 +1,4 @@
-import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dunkStages, dunks, measurements } from "@/db/schema";
 
@@ -41,7 +41,16 @@ export async function findingsFor(dunkId: string) {
  * arithmetic, and a reviewer who can do arithmetic is never wrong — which
  * would make the whole reveal pointless. They rule on the panel findings.
  */
-export async function awaitingWitness(limit = 12) {
+/**
+ * The bench, minus your own biscuits.
+ *
+ * `notThisDunker` is the `dunker` cookie, which is the same identity the row
+ * was written under, so a dunk never reaches the bench of the browser that
+ * sent it. It is excluded in SQL rather than filtered after the fact: the
+ * deck refreshes every six seconds, and anything removed on the client comes
+ * straight back on the next poll.
+ */
+export async function awaitingWitness(limit = 12, notThisDunker?: string) {
   return db
     .select({
       id: dunks.id,
@@ -63,7 +72,13 @@ export async function awaitingWitness(limit = 12) {
       requestedDepthMm: dunks.requestedDepthMm,
     })
     .from(dunks)
-    .where(and(eq(dunks.status, "awaiting-witness"), isNull(dunks.verdict)))
+    .where(
+      and(
+        eq(dunks.status, "awaiting-witness"),
+        isNull(dunks.verdict),
+        notThisDunker ? ne(dunks.dunkerId, notThisDunker) : undefined
+      )
+    )
     .orderBy(desc(dunks.createdAt))
     .limit(limit);
 }

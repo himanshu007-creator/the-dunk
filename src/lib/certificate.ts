@@ -148,8 +148,8 @@ export async function buildCertificate(input: CertificateInput): Promise<string>
   let y = wrap(
     ctx,
     `${input.biscuitName} · ${input.tempC.toFixed(0)} °C · ` +
-      `${input.seconds != null ? `${input.seconds.toFixed(1)} s` : "—"} · ` +
-      `${input.depthMm != null ? `${input.depthMm.toFixed(0)} mm deep` : "—"}`,
+      `${input.seconds != null ? `${input.seconds.toFixed(1)} s` : "–"} · ` +
+      `${input.depthMm != null ? `${input.depthMm.toFixed(0)} mm deep` : "–"}`,
     SIZE / 2,
     730,
     SIZE - 160,

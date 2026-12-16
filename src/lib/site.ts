@@ -28,6 +28,10 @@ export const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
 /** Whose entry this is. Used to attribute outbound documentation links. */
 export const AUTHOR_HANDLE = "himanshu007-creator";
 
+/** The entry's source. The rules require it to be public, so it is. */
+export const REPO_SLUG = `${AUTHOR_HANDLE}/the-dunk`;
+export const REPO_URL = `https://github.com/${REPO_SLUG}`;
+
 /**
  * Every link that leaves this site, tagged so whoever receives the traffic
  * can see where it came from.

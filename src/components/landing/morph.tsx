@@ -192,7 +192,7 @@ export function Morph() {
               ))}
             </svg>
           </div>
-          <p className="fig mt-3">Fig. 2 — the catalogue, morphing to the vessel</p>
+          <p className="fig mt-3">Fig. 2. The catalogue, morphing to the vessel</p>
         </div>
 
         {/* The schedule. Real numbers from src/lib/washburn.ts, which is the

@@ -205,7 +205,7 @@ async function Ledger() {
                         {biscuitById(d.biscuitId)?.name ?? d.biscuitId}
                       </span>
                       <span className="font-mono text-xs tabular-nums text-muted">
-                        {d.immersionSeconds?.toFixed(1) ?? "—"} s ·{" "}
+                        {d.immersionSeconds?.toFixed(1) ?? "–"} s ·{" "}
                         {d.teaTempC.toFixed(0)} °C
                         {d.immersionMm != null ? ` · ${d.immersionMm.toFixed(0)} mm` : ""}
                       </span>

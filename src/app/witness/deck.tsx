@@ -1,10 +1,10 @@
 "use client";
 
-import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Draggable, InertiaPlugin, gsap, useGSAP } from "@/lib/gsap";
 import { type WitnessResult, witnessDunk } from "@/app/actions";
 import { Refresh } from "@/app/refresh";
-import { loadName, saveName } from "./name";
+import { loadMine, loadName, saveName } from "./name";
 
 /**
  * The bench, as a deck you can throw.
@@ -63,16 +63,30 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
   const [beaten, setBeaten] = useState<WitnessResult | null>(null);
   const [sending, setSending] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [mine, setMine] = useState<string[]>([]);
 
   const slot = useRef<HTMLDivElement>(null);
   const stamp = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLParagraphElement>(null);
 
   // The name is remembered after the first ruling, so the bench stops
-  // asking who you are on every card.
-  useEffect(() => setName(loadName() || null), []);
+  // asking who you are on every card. The list of this browser's own dunks
+  // is read in the same pass -- both live in localStorage, which only exists
+  // after hydration, so neither can be a render-time default.
+  useEffect(() => {
+    setName(loadName() || null);
+    setMine(loadMine());
+  }, []);
 
-  const remaining = cases.slice(cursor);
+  // The server has already withheld this viewer's dunks by cookie. This
+  // catches the one case SQL cannot see: a browser whose cookie was cleared
+  // but whose localStorage was not, which the server now reads as a stranger.
+  const pool = useMemo(
+    () => (mine.length === 0 ? cases : cases.filter((c) => !mine.includes(c.id))),
+    [cases, mine]
+  );
+
+  const remaining = pool.slice(cursor);
   const current = remaining[0];
 
   // Send a ruling that has run out of road. Deliberately fire-and-forget on

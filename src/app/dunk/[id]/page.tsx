@@ -272,7 +272,7 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
           findings.map((f) => (
             <li key={f.id} className="flex items-baseline justify-between gap-4 p-3">
               <span>
-                <span className="text-muted">{f.property}</span> — {f.finding}
+                <span className="text-muted">{f.property}</span>: {f.finding}
               </span>
               <span className="shrink-0 text-xs text-tea">{f.value.toFixed(2)}</span>
             </li>

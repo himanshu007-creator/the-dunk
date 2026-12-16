@@ -32,7 +32,7 @@ export default async function DunkImage({ params }: { params: Promise<{ id: stri
     ? [
         ["specimen", biscuit?.name ?? dunk.biscuitId],
         ["tea", `${dunk.teaTempC.toFixed(0)} °C`],
-        ["held", dunk.immersionSeconds ? `${dunk.immersionSeconds.toFixed(1)} s` : "—"],
+        ["held", dunk.immersionSeconds ? `${dunk.immersionSeconds.toFixed(1)} s` : "–"],
         ["doctrine", dunk.doctrine ?? "undrawn"],
       ]
     : [["specimen", "unknown"]];

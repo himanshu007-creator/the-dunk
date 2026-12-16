@@ -2,6 +2,9 @@
 
 import { useId, useRef, useState } from "react";
 import { gsap, useGSAP } from "@/lib/gsap";
+import { BISCUIT_SHAPES } from "@/lib/biscuit-shapes";
+import { MARKS } from "@/components/landing/biscuit-marks";
+import { crumbOf } from "@/components/teacup";
 import {
   BISCUITS,
   DEPTH_MAX_MM,
@@ -41,6 +44,9 @@ const MID = 150;
 
 export function Bench() {
   const uid = useId();
+  const preview = useRef<SVGGElement>(null);
+  const firstBiscuit = useRef(true);
+
   const ids = {
     crumb: `${uid}-crumb`,
     wet: `${uid}-wet`,
@@ -61,6 +67,34 @@ export function Bench() {
   const y = (mm: number) => BOTTOM - Math.min(SHOWN_MM, mm) * PX;
 
   const root = useRef<SVGSVGElement>(null);
+
+  // Flash the chosen biscuit, hold it a second, then get out of the way.
+  //
+  // Keyed on idx alone. The tea and depth sliders change the drawing too,
+  // and covering it every time somebody drags a slider would hide the one
+  // thing they are dragging it to watch.
+  useGSAP(
+    () => {
+      const el = preview.current;
+      if (!el) return;
+      if (firstBiscuit.current) {
+        firstBiscuit.current = false;
+        return;
+      }
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        // No flash at all rather than a snap: a full-bleed panel appearing
+        // and vanishing with no transition is precisely what the setting is
+        // there to prevent.
+        return;
+      }
+      gsap
+        .timeline()
+        .set(el, { opacity: 0 })
+        .to(el, { opacity: 1, duration: 0.18, ease: "power2.out" })
+        .to(el, { opacity: 0, duration: 0.5, ease: "power2.in" }, "+=1");
+    },
+    { dependencies: [idx], scope: root }
+  );
   const front = useRef<SVGRectElement>(null);
   const clock = useRef<SVGTextElement>(null);
 
@@ -235,6 +269,35 @@ export function Bench() {
           >
             0.0 s
           </text>
+          {/* The biscuit you just chose, face on, for a moment.
+              The drawing underneath is a slice through the thing, which is
+              the only view that can show tea climbing. It is also a view
+              nobody has ever seen a biscuit in, so picking "Hobnob" off a
+              list of ten words and being shown a brown rectangle tells you
+              nothing about whether you picked the right one. This answers
+              that, then gets out of the way. */}
+          <g ref={preview} opacity="0" aria-hidden="true" style={{ pointerEvents: "none" }}>
+            <rect x="0" y="0" width="300" height="290" fill="var(--color-panel)" />
+            <g transform="translate(78 44) scale(0.72)">
+              <path
+                d={BISCUIT_SHAPES[biscuit.id]}
+                fill={crumbOf(biscuit.id).top ?? crumbOf(biscuit.id).body}
+                stroke="var(--art-ink)"
+                strokeWidth="3"
+                strokeLinejoin="round"
+              />
+              {MARKS[biscuit.id]}
+            </g>
+            <text
+              x="150"
+              y="238"
+              textAnchor="middle"
+              className="fill-ink"
+              style={{ fontSize: 15, fontFamily: "var(--font-display)" }}
+            >
+              {biscuit.name}
+            </text>
+          </g>
         </svg>
 
         {/* --- the three things you drag ------------------------------ */}
@@ -298,7 +361,7 @@ export function Bench() {
       </div>
 
       <figcaption className="fig mt-4">
-        Fig. 1 — drag any of the three. Hotter tea is thinner tea, and thinner
+        Fig. 1. Drag any of the three. Hotter tea is thinner tea, and thinner
         tea climbs faster.
       </figcaption>
     </figure>

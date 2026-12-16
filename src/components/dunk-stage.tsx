@@ -16,6 +16,7 @@ import {
 } from "@/components/teacup";
 import { CupCustomiser, type Cup, DEFAULT_CUP_STATE, loadCup, saveCup } from "@/components/cup-customiser";
 import { previewDunk, requestDunk } from "@/app/actions";
+import { rememberMine } from "@/app/witness/name";
 import {
   BISCUITS,
   DEPTH_MAX_MM,
@@ -274,6 +275,8 @@ export function DunkStage({
           }),
           reduced ? Promise.resolve() : new Promise((r) => setTimeout(r, 1900)),
         ]);
+        // This browser sent it, so this browser does not get to rule on it.
+        rememberMine(id);
         setPhase("sent");
         if (root && !reduced) {
           await new Promise<void>((resolve) => {
@@ -287,7 +290,16 @@ export function DunkStage({
         }
         router.push(`/dunk/${id}`);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "The Apparatus declined.");
+        // Never show the dunker what a Server Action throws.
+        //
+        // Next.js replaces every server-side error message with an opaque
+        // digest in a production build, so `e.message` here is React's own
+        // "Minified React error #441; visit react.dev/errors/441" -- which
+        // this stage was faithfully printing under the cup as though it were
+        // an explanation. The cause is on the server and belongs in the
+        // server's logs; the dunker gets a sentence and another go.
+        console.error("the dunk was not accepted", e);
+        setError("The Apparatus did not take it. Try once more.");
         setPhase("aiming");
         setElapsed(0);
         // Whatever the lift did to the stage, give it back: the dunker is

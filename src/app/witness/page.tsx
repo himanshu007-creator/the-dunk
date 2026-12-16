@@ -6,6 +6,7 @@ import { Gauges } from "@/components/gauge";
 import { Deck, type DeckCase } from "./deck";
 import { Panel } from "./panel";
 import { Replay } from "./replay";
+import { dunkerId } from "@/lib/dunker";
 import {
   awaitingWitness,
   findingsForMany,
@@ -67,8 +68,12 @@ export default function WitnessPage() {
 }
 
 async function Queue() {
+  // Who is looking. The same cookie the dunk was filed under, so the bench
+  // can withhold your own biscuits from you -- a bench where you can rule on
+  // your own dunk is not a bench, it is a mirror.
+  const me = await dunkerId();
   const [queue, accuracy] = await Promise.all([
-    awaitingWitness(),
+    awaitingWitness(12, me),
     reviewerAccuracy(),
   ]);
   const evidence = await findingsForMany(queue.map((d) => d.id));

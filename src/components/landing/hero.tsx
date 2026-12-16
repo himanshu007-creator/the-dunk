@@ -124,7 +124,7 @@ export function Hero() {
 
         <div className="order-1 w-full md:order-2">
           <Plate />
-          <p className="fig mt-3">Fig. 1 — the apparatus</p>
+          <p className="fig mt-3">Fig. 1. The apparatus</p>
         </div>
       </div>
     </section>
