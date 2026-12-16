@@ -118,7 +118,24 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
     );
   }
 
-  const settled = SETTLED.has(dunk.status);
+  // Two different columns, written by two different things at two different
+  // times, and the page was watching the slower one.
+  //
+  // `verdict` is written by witnessDunk, synchronously, inside the Server
+  // Action that the ruling itself runs: the moment a stranger decides, it is
+  // in the row. `status` is written by the dunk function when it resumes
+  // from step.waitForEvent, and that resume has to win a concurrency slot
+  // first. So a dunker whose biscuit had already been ruled on sat watching
+  // "the Apparatus is working" while the answer sat in the row they were
+  // polling, two seconds at a time, for as long as the queue took.
+  //
+  // Read the verdict when there is one. Keep polling either way until the
+  // run has actually finished, because the Kettle's narration lands later
+  // still and freezing the page at first sight of a verdict would lose it.
+  const ruled = dunk.verdict === "survived" || dunk.verdict === "lost";
+  const shownVerdict = ruled ? dunk.verdict : dunk.status;
+  const settled = SETTLED.has(dunk.status) || ruled;
+  const finished = SETTLED.has(dunk.status);
   const [findings, stageRows] = await Promise.all([findingsFor(id), stagesFor(id)]);
   /** Stage number -> what that stage actually did on this run. */
   const stages = new Map(stageRows.map((r) => [r.stage, r]));
@@ -126,7 +143,7 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
 
   return (
     <>
-      <Refresh stop={settled} everyMs={2000} />
+      <Refresh stop={finished} everyMs={2000} />
 
       <h1 className="label">
         {biscuit?.name ?? dunk.biscuitId}
@@ -145,7 +162,7 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
       {/* ---------------------------------------------------------------- */}
       {settled && dunk.predictedSurvival !== null ? (
         <Reveal
-          verdict={dunk.status as "survived" | "lost" | "unobserved"}
+          verdict={shownVerdict as "survived" | "lost" | "unobserved"}
           predictedSurvival={dunk.predictedSurvival}
           biscuitId={dunk.biscuitId}
           tempC={dunk.teaTempC}

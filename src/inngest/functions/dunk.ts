@@ -31,8 +31,11 @@ export const dunk = inngest.createFunction(
 
     // DAY 6 — concurrency. One biscuit per customer, and an Apparatus that
     // only has so many hands. Two constraints is the documented maximum.
+    //
+    // Two, not three. The budget across the whole account has to fit in the
+    // free plan's five: two here, two for the panel, one for the Registrar.
     concurrency: [
-      { scope: "account", key: '"the-apparatus"', limit: 3 },
+      { scope: "account", key: '"the-apparatus"', limit: 2 },
       { key: "event.data.dunkerId", limit: 1 },
     ],
 

@@ -19,8 +19,22 @@ export const assayPanel = inngest.createFunction(
     id: "assay-panel",
     name: "The Assay Panel",
     triggers: [{ event: assayRequested }],
-    // One panellist per property per dunk; they are not permitted to confer.
-    concurrency: [{ key: "event.data.property", limit: 4 }],
+    // One panellist per property, and never more than two of them at once.
+    //
+    // The account ceiling on the free plan is five concurrent steps. Twelve
+    // properties fan out to twelve runs, and the old per-property limit of 4
+    // capped nothing in practice -- each property only ever gets one event
+    // per dunk, so twelve different keys meant twelve runs all eligible at
+    // once. They did not exceed the ceiling so much as sit on it, and what
+    // queued behind them was the dunk function resuming from its wait: the
+    // dunker's verdict, stuck behind twelve panellists measuring aroma.
+    //
+    // Two leaves three slots for the things somebody is actually waiting on.
+    // The panel still finishes in a few waves and nobody is watching it.
+    concurrency: [
+      { key: "event.data.property", limit: 1 },
+      { limit: 2 },
+    ],
   },
   async ({ event, step }) => {
     const { dunkId, property, biscuitId, teaTempC, doctrine, immersionMm } = event.data;
