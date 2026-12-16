@@ -110,20 +110,39 @@ export function DunkStage() {
 
       const root = stage.current;
       const arm = root?.querySelector("[data-arm]");
+      const wrists = root?.querySelectorAll("[data-wrist]");
       const readout = root?.querySelector("[data-depth-readout]");
       const guideLine = root?.querySelector("[data-guide-line]");
       const guideLabel = root?.querySelector("[data-guide-label]");
       if (!arm) return;
 
+      // quickSetter, not gsap.set: these run every frame and quickSetter is
+      // the zero-overhead immediate write built for exactly that. (quickTo
+      // would be wrong here — it starts a tween of its own, and this value is
+      // already being driven by one.)
+      const setArm = gsap.quickSetter(arm, "rotation", "deg");
+      const setWrist = wrists?.length
+        ? gsap.quickSetter(wrists, "rotation", "deg")
+        : null;
+
       const state = { deg: SWING.top };
       swing.current = gsap.to(state, {
         deg: SWING.bottom,
-        duration: 1.5,
+        // A hand holding something over a cup does not keep metronome time.
+        // Each visit gets its own period, and starts somewhere of its own in
+        // the arc rather than always from the top.
+        duration: gsap.utils.random(1.25, 1.75),
         ease: "sine.inOut",
         repeat: -1,
         yoyo: true,
         onUpdate: () => {
-          gsap.set(arm, { rotation: state.deg });
+          setArm(state.deg);
+          // The wrist counter-rotates, so the hand and biscuit stay level
+          // while the forearm swings. Without this the biscuit inherits the
+          // arm's rotation, enters the tea visibly tilted, and at depth its
+          // corner swings outside the glass.
+          setWrist?.(-state.deg);
+
           const mm = depthAtRotation(state.deg);
           liveDepth.current = mm;
           if (readout) readout.textContent = `${mm.toFixed(1)} mm`;
@@ -139,6 +158,7 @@ export function DunkStage() {
           }
         },
       });
+      swing.current.progress(gsap.utils.random(0, 1));
 
       return () => {
         swing.current?.kill();
@@ -168,17 +188,28 @@ export function DunkStage() {
     swing.current = null;
     setPhase("descending");
 
-    const arm = stage.current?.querySelector("[data-arm]");
+    const root = stage.current;
+    const arm = root?.querySelector("[data-arm]");
+    const wrists = root?.querySelectorAll("[data-wrist]");
     if (!arm || reduced) {
       startSoaking();
       return;
     }
-    gsap.to(arm, {
-      rotation: rotationForDepth(mm),
-      duration: 0.55,
-      ease: MOTION.arrive,
-      onComplete: startSoaking,
-    });
+
+    // Minimum-jerk, which is the trajectory a human arm actually produces:
+    // a symmetric bell-shaped velocity profile with zero velocity AND zero
+    // acceleration at both ends. The wrist trails the forearm by ~70ms,
+    // because nothing in a limb moves in phase.
+    const target = rotationForDepth(mm);
+    const tl = gsap.timeline({ onComplete: startSoaking });
+    tl.to(arm, { rotation: target, duration: 0.8, ease: MOTION.reach }, 0);
+    if (wrists?.length) {
+      tl.to(
+        wrists,
+        { rotation: -target, duration: 0.85, ease: MOTION.reach },
+        MOTION.wristLag
+      );
+    }
   }, [phase, biscuit, reduced, depthMm, startSoaking]);
 
   /** Tap two: lift it out, and live with whatever that was. */
@@ -193,27 +224,61 @@ export function DunkStage() {
     setElapsed(seconds);
     setPhase("lifting");
 
-    const arm = stage.current?.querySelector("[data-arm]");
+    const root = stage.current;
+    const arm = root?.querySelector("[data-arm]");
+    const wrists = root?.querySelectorAll("[data-wrist]");
     if (arm && !reduced) {
-      gsap.to(arm, { rotation: LIFTED_ROTATION, duration: 0.5, ease: "back.out(1.2)" });
+      const tl = gsap.timeline();
+      tl.to(arm, { rotation: LIFTED_ROTATION, duration: 0.62, ease: MOTION.reach }, 0);
+      if (wrists?.length) {
+        tl.to(
+          wrists,
+          { rotation: -LIFTED_ROTATION, duration: 0.66, ease: MOTION.reach },
+          MOTION.wristLag
+        );
+      }
+      // The corrective submovement. A real arm arrives in two parts: a
+      // ballistic reach and a small settle, and without the second one the
+      // stop reads as a keyframe.
+      tl.to(arm, { rotation: LIFTED_ROTATION - 0.35, duration: 0.18, ease: "power1.inOut" });
+      tl.to(arm, { rotation: LIFTED_ROTATION, duration: 0.22, ease: "power1.inOut" });
     }
 
     void (async () => {
       try {
-        const id = await requestDunk({
-          biscuitId: biscuit.id,
-          teaTempC: tempC,
-          requestedSeconds: Number(seconds.toFixed(2)),
-          requestedDepthMm: Number(depthMm.toFixed(2)),
-          ...(cup.color ? { cupColor: cup.color } : {}),
-          ...(cup.text ? { cupText: cup.text } : {}),
-        });
+        // Let the lift play out before the page changes under it. The dunk is
+        // the whole point of the page; cutting away mid-lift threw away the
+        // one moment the dunker came for.
+        const [id] = await Promise.all([
+          requestDunk({
+            biscuitId: biscuit.id,
+            teaTempC: tempC,
+            requestedSeconds: Number(seconds.toFixed(2)),
+            requestedDepthMm: Number(depthMm.toFixed(2)),
+            ...(cup.color ? { cupColor: cup.color } : {}),
+            ...(cup.text ? { cupText: cup.text } : {}),
+          }),
+          reduced ? Promise.resolve() : new Promise((r) => setTimeout(r, 1150)),
+        ]);
         setPhase("sent");
+        if (root && !reduced) {
+          await new Promise<void>((resolve) => {
+            gsap.to(root, {
+              autoAlpha: 0,
+              duration: 0.45,
+              ease: MOTION.move,
+              onComplete: resolve,
+            });
+          });
+        }
         router.push(`/dunk/${id}`);
       } catch (e) {
         setError(e instanceof Error ? e.message : "The Apparatus declined.");
         setPhase("aiming");
         setElapsed(0);
+        // Whatever the lift did to the stage, give it back: the dunker is
+        // about to be asked to try again and needs to be able to see it.
+        if (root) gsap.set(root, { autoAlpha: 1 });
       }
     })();
   }, [phase, biscuit, tempC, depthMm, cup, reduced, router]);

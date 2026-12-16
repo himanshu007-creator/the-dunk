@@ -32,11 +32,11 @@ export const VIEWBOX = { w: 320, h: 340 };
 /* right, which is still comfortably inside the glass.                  */
 /* ------------------------------------------------------------------ */
 
-export const ELBOW = { x: 440, y: 70 };
+export const ELBOW = { x: 760, y: 70 };
 /** Distance from elbow to the biscuit's centre. Fixed: it is one forearm. */
-const ARM_R = 281.6;
+const ARM_R = 600.75;
 /** Bearing of elbow→biscuit at zero rotation, in degrees. */
-const ARM_A0 = 173.88;
+const ARM_A0 = 177.14;
 /** The surface of the tea, in user units. */
 export const TEA_Y = 158;
 /** The inside of the glass bottom. Depth cannot exceed this. */
@@ -56,7 +56,18 @@ export const guideYFor = (mm: number) => TEA_Y + clampDepthMm(mm) * PX_PER_MM;
  * position maps linearly onto the depth it is *promising*, which is a
  * different thing from where the arm ends up once the hand commits.
  */
-export const SWING = { top: 9.78, bottom: -5.77 };
+export const SWING = { top: 1.334, bottom: -3.061 };
+
+/**
+ * Where the hand sits in its own coordinates before the forearm swings it.
+ *
+ * The hand and biscuit live in a group that counter-rotates by -θ, so they
+ * stay level while the forearm rotates — which is what a wrist does. The
+ * counter-rotation has to turn about this point, the biscuit's centre at
+ * zero rotation, or the hand slides off the biscuit as the arm moves.
+ */
+export const WRIST_PIVOT = { x: 160, y: 100 };
+
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -123,6 +134,15 @@ const crumbOf = (id: string) => CRUMB[id] ?? { body: "#c89a5e", edge: "#a97c45" 
  * concrete stack renders identically in both places.
  */
 const MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
+
+/* The hand. Creases are a darker *saturated* skin tone, never grey or black,
+   which is the difference between a crease and a scratch. */
+const SKIN = "#e8cdae";
+const SKIN_SHADE = "#cfb28f";
+const SKIN_LIT = "#f6e8d2";
+const CREASE = "#a8784c";
+const NAIL = "#f4e3cc";
+const SKIN_EDGE = "#c29a6f";
 
 /** The default glass, and the palette offered to the dunker. */
 export const DEFAULT_CUP = "#f3ece0";
@@ -416,17 +436,125 @@ export function Teacup({
           and before the glass tint so the submerged part looks submerged. */}
       {showArm && biscuit ? (
         <g data-arm style={{ transformOrigin: `${ELBOW.x}px ${ELBOW.y}px` }}>
-          <g opacity="0.42">
-            {/* Forearm: off-frame elbow to wrist. */}
-            <path d="M 446 86 L 198 112 L 196 86 L 444 60 Z" fill="#e8d9c4" />
-            <path d="M 444 68 L 200 94" stroke="#f6efe2" strokeWidth="2" opacity="0.45" />
-            {/* Palm, and two fingers pinching the biscuit by its edge —
-                precisely the grip Fisher prescribed. */}
-            <path d="M 200 78 Q 214 74 216 88 Q 218 104 204 112 Q 190 114 188 98 Z" fill="#e8d9c4" />
-            <path d="M 200 82 Q 186 80 182 90 Q 180 99 192 100" fill="#e8d9c4" />
-            <path d="M 199 100 Q 186 102 185 110 Q 185 118 196 116" fill="#dfcdb3" />
+          {/* Forearm: off-frame elbow to the wrist, and near-horizontal on
+              purpose. Rotation moves the hand perpendicular to the forearm,
+              so a horizontal forearm is what makes the biscuit travel
+              straight DOWN. It tapers toward the wrist; an even-width slab is
+              what reads as a plank. It stays in the arm group because the
+              forearm is the thing that actually rotates. */}
+          <g opacity="0.78">
+            <path d="M 764 8 L 246 62 L 242 26 L 760 -28 Z" fill={SKIN} />
+            <path
+              d="M 752 -10 L 245 42"
+              stroke={SKIN_LIT}
+              strokeWidth="2.5"
+              strokeOpacity="0.32"
+              strokeLinecap="round"
+            />
           </g>
+
+          {/* The hand, counter-rotated so it hangs level however the forearm
+              is angled — which is what a wrist does, and what stops the
+              biscuit entering the tea tilted.
+
+              Reaching across a table, the hand continues forward from a level
+              forearm and the fingers curl DOWN at the far end to pinch. That
+              is the posture drawn here. Proportions follow the drawing
+              literature: palm wider than both wrist and fingers, thumb with
+              two phalanges coming from in FRONT of the palm plane, its tip
+              meeting the index's first joint, and the other three fingers as
+              one curled mass. Four articulated digits is what makes an SVG
+              hand read as a glove. */}
+          <g
+            data-wrist
+            opacity="0.85"
+            style={{ transformOrigin: `${WRIST_PIVOT.x}px ${WRIST_PIVOT.y}px` }}
+          >
+            {/* Three fingers curled under, one darker mass. */}
+            <path
+              d="M 243 62 Q 229 69 225 81 Q 223 90 233 91 Q 244 90 248 78 Z"
+              fill={SKIN_SHADE}
+              stroke={SKIN_EDGE}
+              strokeWidth="0.8"
+              strokeOpacity="0.5"
+            />
+
+            {/* Back of the hand and palm: widest part of the drawing. */}
+            <path
+              d="M 246 24 Q 257 44 247 65 Q 233 81 211 77 Q 191 72 193 55 Q 197 37 217 27 Z"
+              fill={SKIN}
+              stroke={SKIN_EDGE}
+              strokeWidth="0.9"
+              strokeOpacity="0.55"
+            />
+
+            {/* The thenar wedge between thumb and index: convex, squeezed by
+                the pinch. Never a V. One curve, and it is the single cue that
+                most makes this read as a hand rather than a paddle. */}
+            <path
+              d="M 207 69 Q 197 77 195 90 Q 203 93 210 84 Q 214 76 212 68 Z"
+              fill={SKIN}
+            />
+
+            {/* Index, reaching out and curling down onto the biscuit's top
+                edge, BEHIND it. Tapered, with a visible gap from the palm. */}
+            <path
+              d="M 203 49 Q 186 55 173 66 Q 161 76 156 85 Q 153 92 160 94 Q 167 95 173 87 Q 183 75 195 67 Q 205 60 207 54 Z"
+              fill={SKIN}
+              stroke={SKIN_EDGE}
+              strokeWidth="0.9"
+              strokeOpacity="0.55"
+            />
+            <path
+              d="M 186 64 Q 176 73 168 84"
+              fill="none"
+              stroke={CREASE}
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              strokeOpacity="0.34"
+            />
+
+            {/* Distal palmar crease. */}
+            <path
+              d="M 213 59 Q 225 63 237 57"
+              fill="none"
+              stroke={CREASE}
+              strokeWidth="1.2"
+              strokeLinecap="round"
+              strokeOpacity="0.24"
+            />
+          </g>
+
           <Biscuit />
+
+          {/* The thumb goes IN FRONT of the biscuit. That overlap is the whole
+              difference between held and hovering beside it, which is why it
+              is drawn after the biscuit and counter-rotated on the same
+              pivot. */}
+          <g
+            data-wrist
+            opacity="0.85"
+            style={{ transformOrigin: `${WRIST_PIVOT.x}px ${WRIST_PIVOT.y}px` }}
+          >
+            <path
+              d="M 215 81 Q 203 85 190 91 Q 179 96 173 92 Q 168 87 174 82 Q 185 75 199 72 Z"
+              fill={SKIN}
+              stroke={SKIN_EDGE}
+              strokeWidth="0.9"
+              strokeOpacity="0.55"
+            />
+            {/* One fingernail. Highest detail-per-pixel in the drawing. */}
+            <path d="M 173 85 Q 178 81 182 85 Q 181 90 176 90 Z" fill={NAIL} fillOpacity="0.7" />
+            {/* Thumb MCP crease. */}
+            <path
+              d="M 206 83 Q 212 79 216 74"
+              fill="none"
+              stroke={CREASE}
+              strokeWidth="1.1"
+              strokeLinecap="round"
+              strokeOpacity="0.26"
+            />
+          </g>
         </g>
       ) : null}
 
