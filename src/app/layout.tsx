@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GitHubLink, StarCount } from "@/components/github-link";
 import { Interactions } from "@/components/interactions";
 import { SoundToggle } from "@/components/sound-toggle";
@@ -233,6 +235,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </footer>
         <Interactions />
         <Splash />
+        {/*
+          Vercel Analytics and Speed Insights.
+
+          Last, and after the splash, because both inject a script tag and
+          neither should sit between the page and the first thing a visitor
+          sees. The /next entrypoints are the App Router builds: they read the
+          route from next/navigation, so a dunk is reported as /dunk/[id]
+          rather than as hundreds of one-off URLs.
+
+          Both no-op off Vercel, so local development stays quiet.
+        */}
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
