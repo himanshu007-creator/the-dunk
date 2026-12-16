@@ -17,7 +17,7 @@ export function TwelveRail() {
       {TWELVE.map((rung) => (
         <li key={rung.day} className="panel-surface flex flex-col p-5">
           <div className="flex items-baseline justify-between gap-3">
-            <span className="label">Day {rung.day}</span>
+            <span className="label">Stage {rung.day} of 12</span>
             <a
               href={rung.doc}
               target="_blank"

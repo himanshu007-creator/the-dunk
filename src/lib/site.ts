@@ -4,9 +4,29 @@
  * the OG images, so none of them can drift from the others.
  */
 
-export const SITE_URL = (
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://the-dunk.vercel.app"
-).replace(/\/$/, "");
+/**
+ * Where this copy of the site lives.
+ *
+ * An explicit NEXT_PUBLIC_SITE_URL wins. Failing that Vercel injects the
+ * production domain at build time, and VERCEL_URL names the current preview,
+ * so a preview deployment labels its own links honestly instead of claiming
+ * to be production. The literal is only the local-development fallback.
+ */
+const DEPLOY_HOST =
+  process.env.NEXT_PUBLIC_SITE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "https://the-dunk.vercel.app");
+
+export const SITE_URL = DEPLOY_HOST.replace(/\/$/, "");
+
+/** The bare host, for analytics parameters that want a source name. */
+export const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
+
+/** Whose entry this is. Used to attribute outbound documentation links. */
+export const AUTHOR_HANDLE = "himanshu007-creator";
 
 export const SITE_NAME = "THE DUNK";
 

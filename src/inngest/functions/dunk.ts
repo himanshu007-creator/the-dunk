@@ -2,6 +2,7 @@ import { NonRetriableError, experiment } from "inngest";
 import { eq } from "drizzle-orm";
 import { inngest } from "../client";
 import { db, dunks } from "@/db";
+import { recordStage } from "@/db/queries";
 import {
   ASSAY_PROPERTIES, assayComplete, assayRequested, dunkAborted, dunkRequested,
   dunkWitnessed, narrationRequested, teaWentCold,
@@ -58,12 +59,18 @@ export const dunk = inngest.createFunction(
      * Tell the contraption which stage it is on. Non-durable and deliberately
      * unawaited-on-failure: a dropped frame must never cost a biscuit.
      */
-    const ping = (day: number, primitive: string, stage: string, detail: string) =>
-      inngest.realtime
+    const ping = (day: number, primitive: string, stage: string, detail: string) => {
+      // Persist it as well as publish it. The trace on /dunk/[id] used to
+      // infer progress from side-effects ("measurements exist, so the panel
+      // must have run"), which is a guess dressed as a record and could not
+      // show a duration. This makes it a record.
+      void recordStage({ dunkId, stage: day, primitive, label: stage, detail });
+      return inngest.realtime
         .publish(dunkChannel(dunkId).stage, {
           day, primitive, stage, detail, at: new Date().toISOString(),
         })
         .catch(() => undefined);
+    };
 
     // ---------------------------------------------------------------------
     // DAY 2 — NonRetriableError. Some things will never become true by waiting.

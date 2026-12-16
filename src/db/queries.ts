@@ -1,6 +1,6 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { dunks, measurements } from "@/db/schema";
+import { dunkStages, dunks, measurements } from "@/db/schema";
 
 /** Counters everybody on the site can see. */
 export async function tally() {
@@ -120,4 +120,96 @@ export async function doctrineRates() {
     .from(dunks)
     .where(and(inArray(dunks.verdict, ["survived", "lost"]), or(eq(dunks.doctrine, "fisher"), eq(dunks.doctrine, "plunge"))))
     .groupBy(dunks.doctrine);
+}
+
+
+/**
+ * Record that a stage happened, and close off the one before it.
+ *
+ * Upsert, not insert: ping() publishes non-durably, so a replayed run calls
+ * this again for stages it has already recorded. On conflict we keep the
+ * original startedAt — the first time a stage ran is the true time — and only
+ * refresh the detail, which may have been recomputed.
+ *
+ * Never throws. A dropped stage row must not cost a biscuit, which is the
+ * same contract ping() itself has.
+ */
+export type StageRow = {
+  dunkId: string;
+  stage: number;
+  primitive: string;
+  label: string;
+  detail: string;
+};
+
+/**
+ * One in-flight write per dunk, so stages land in the order they fired.
+ *
+ * The caller does not await us — a stage row must never hold up a biscuit —
+ * which means two pings can otherwise race, and the second can try to close
+ * a stage the first has not inserted yet. Chaining per dunk removes that
+ * without serialising unrelated dunks against each other.
+ */
+const inFlight = new Map<string, Promise<void>>();
+
+export function recordStage(row: StageRow): Promise<void> {
+  const next = (inFlight.get(row.dunkId) ?? Promise.resolve())
+    .then(() => writeStage(row))
+    .catch(() => undefined);
+  inFlight.set(row.dunkId, next);
+  // Drop the entry once it is the last one, so a long-lived worker does not
+  // accumulate a promise per dunk it has ever seen.
+  void next.then(() => {
+    if (inFlight.get(row.dunkId) === next) inFlight.delete(row.dunkId);
+  });
+  return next;
+}
+
+async function writeStage(row: StageRow) {
+  try {
+    const at = new Date();
+    await db
+      .insert(dunkStages)
+      .values({ ...row, startedAt: at })
+      .onConflictDoUpdate({
+        target: [dunkStages.dunkId, dunkStages.stage],
+        set: { detail: row.detail },
+      });
+
+    // Close whichever stage was running until now.
+    //
+    // Not "stage - 1": the twelve do not fire in numeric order. The real
+    // sequence is 2, 1, 3, 9, 4, 11, 12, 5, 7, 4, 12 — the day numbers are
+    // the contest's, not a running order — so the stage that just ended is
+    // the most recently *started* one that is still open, by time. Several
+    // stages also ping twice, which is why this one is excluded by number
+    // rather than by row.
+    //
+    // Only ever set once, so a replay cannot stretch a duration that was
+    // already measured.
+    await db.execute(sql`
+      update ${dunkStages}
+         set duration_ms = greatest(0, extract(epoch from (
+               ${at.toISOString()}::timestamptz - started_at)) * 1000)::int
+       where id = (
+         select id from ${dunkStages}
+          where dunk_id = ${row.dunkId}
+            and duration_ms is null
+            and stage <> ${row.stage}
+          order by started_at desc
+          limit 1
+       )
+    `);
+  } catch {
+    // Deliberately swallowed. See above.
+  }
+}
+
+/** Every stage this dunk has actually reached, in order. */
+export async function stagesFor(dunkId: string) {
+  return db
+    .select()
+    .from(dunkStages)
+    .where(eq(dunkStages.dunkId, dunkId))
+    .orderBy(dunkStages.stage);
 }

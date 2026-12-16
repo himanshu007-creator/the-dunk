@@ -1,4 +1,4 @@
-import { boolean, integer, pgTable, real, serial, text, timestamp, index } from "drizzle-orm/pg-core";
+import { boolean, integer, pgTable, real, serial, text, timestamp, index, uniqueIndex } from "drizzle-orm/pg-core";
 
 /** One dunk. One biscuit. One chance. */
 export const dunks = pgTable("dunks", {
@@ -68,3 +68,30 @@ export const ledgerBatches = pgTable("ledger_batches", {
   dunkIds: text("dunk_ids").notNull(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
+
+/**
+ * What each of the twelve stages actually did, and when.
+ *
+ * Before this the trace on /dunk/[id] *inferred* progress from side-effects —
+ * "measurements exist, so the Assay Panel must have run" — which is a guess
+ * dressed as a record, and it could not show a duration at all.
+ *
+ * Written from the ping() helper in the dunk function, which already carries
+ * every field. That helper publishes non-durably on purpose, so it re-runs on
+ * replay: the write has to be an idempotent upsert on (dunk_id, stage) rather
+ * than a plain insert, or a replayed run would duplicate every row.
+ */
+export const dunkStages = pgTable("dunk_stages", {
+  id: serial("id").primaryKey(),
+  dunkId: text("dunk_id").notNull(),
+  /** 1..12. The contest calls these days; to a dunker they are stages. */
+  stage: integer("stage").notNull(),
+  primitive: text("primitive").notNull(),
+  label: text("label").notNull(),
+  detail: text("detail").notNull(),
+  startedAt: timestamp("started_at").notNull().defaultNow(),
+  /** Filled in by the next stage's ping, so the last stage has none. */
+  durationMs: integer("duration_ms"),
+}, (t) => [
+  uniqueIndex("dunk_stages_dunk_stage_idx").on(t.dunkId, t.stage),
+]);

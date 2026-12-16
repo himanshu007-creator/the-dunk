@@ -328,22 +328,43 @@ export function DunkStage() {
         />
       </div>
 
-      {/* One control, whose job changes with the state of the biscuit. */}
+      {/* One control, whose job changes with the state of the biscuit. The
+          depth lives INSIDE it rather than in a caption underneath, because
+          the number you are deciding on belongs on the thing you press. */}
       <button
         type="button"
         onClick={phase === "aiming" ? lock : phase === "soaking" ? lift : undefined}
         disabled={!biscuit || phase === "descending" || busy}
-        className="mt-4 w-full max-w-sm touch-none select-none border border-tea bg-tea/10 py-5 text-sm tracking-[0.25em] text-tea transition-colors hover:bg-tea/20 active:bg-tea/30 disabled:opacity-40"
+        className="mt-5 w-full max-w-sm touch-none select-none border-2 border-tea bg-tea/15 px-4 py-6 text-tea transition-colors hover:bg-tea/25 active:bg-tea/35 disabled:opacity-40"
       >
-        {!biscuit
-          ? "FINDING YOU A BISCUIT…"
-          : phase === "aiming"
-            ? "TAP TO DUNK IT"
-            : phase === "descending"
-              ? "GOING IN…"
-              : phase === "soaking"
-                ? "TAP TO LIFT IT OUT"
-                : "LIFTING…"}
+        <span className="block text-base tracking-[0.25em]">
+          {!biscuit
+            ? "FINDING YOU A BISCUIT…"
+            : phase === "aiming"
+              ? "TAP TO DUNK IT"
+              : phase === "descending"
+                ? "GOING IN…"
+                : phase === "soaking"
+                  ? "TAP TO LIFT IT OUT"
+                  : "LIFTING…"}
+        </span>
+
+        {/* The live depth, in tabular figures so the digits do not jitter as
+            they change — without that it reads as cheap. */}
+        {biscuit && phase === "aiming" ? (
+          <span
+            data-depth-readout
+            className="mt-2 block font-mono text-4xl tabular-nums"
+          >
+            {depthMm.toFixed(1)} mm
+          </span>
+        ) : null}
+
+        {biscuit && (phase === "aiming" || phase === "soaking") ? (
+          <span className="mt-2 block text-xs tracking-wide text-muted">
+            or press <kbd className="text-tea">Space</kbd>
+          </span>
+        ) : null}
       </button>
 
       <p className="mt-3 min-h-10 max-w-sm text-center text-sm text-muted" aria-live="polite">
@@ -352,12 +373,7 @@ export function DunkStage() {
         ) : !biscuit ? (
           <span className="steeping">The Apparatus is choosing a biscuit for you.</span>
         ) : phase === "aiming" ? (
-          <>
-            The hand is swinging. Tap when it is as deep as you dare —{" "}
-            <span data-depth-readout className="text-tea">
-              {depthMm.toFixed(1)} mm
-            </span>
-          </>
+          "The hand is swinging. Tap when it is as deep as you dare."
         ) : phase === "soaking" ? (
           "It is in the tea. Every moment costs it something."
         ) : (

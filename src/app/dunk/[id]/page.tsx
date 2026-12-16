@@ -5,7 +5,7 @@ import { Reveal } from "@/components/reveal";
 import { Interventions } from "./buttons";
 import { Disclosure } from "@/components/disclosure";
 import { DEFAULT_CUP, Teacup } from "@/components/teacup";
-import { findingsFor, oneDunk } from "@/db/queries";
+import { findingsFor, oneDunk, stagesFor } from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
 import { TWELVE } from "@/lib/twelve";
 
@@ -14,13 +14,20 @@ type Dunk = NonNullable<Awaited<ReturnType<typeof oneDunk>>>;
 const SETTLED = new Set(["survived", "lost", "unobserved"]);
 
 /**
- * Which rungs the run has actually climbed, read off the record rather than
- * guessed. Days 6, 7, 8 and 10 are configuration: they are in force for the
- * whole run and have no moment of their own.
+ * Which rungs the run has actually climbed.
+ *
+ * This used to infer progress from side-effects — "measurements exist, so
+ * the Assay Panel must have run" — which is a guess dressed as a record, and
+ * it could not show a duration at all. The run now writes a row per stage as
+ * it fires, so this reads the record instead. The inference is kept only as
+ * a fallback for dunks that predate the table.
+ *
+ * Days 6, 7, 8 and 10 are configuration: they are in force for the whole run
+ * and have no moment of their own.
  */
 const STANDING = new Set([6, 7, 8, 10]);
 
-function reached(day: number, d: Dunk): boolean {
+function inferred(day: number, d: Dunk): boolean {
   switch (day) {
     case 1:
     case 2:
@@ -40,6 +47,10 @@ function reached(day: number, d: Dunk): boolean {
       return true;
   }
 }
+
+/** Human duration for a stage, from the real measurement. */
+const took = (ms: number | null) =>
+  ms === null ? null : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 
 /**
  * A dunk is one person's result, not a page worth indexing — but the card has
@@ -108,7 +119,9 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
   }
 
   const settled = SETTLED.has(dunk.status);
-  const findings = await findingsFor(id);
+  const [findings, stageRows] = await Promise.all([findingsFor(id), stagesFor(id)]);
+  /** Stage number -> what that stage actually did on this run. */
+  const stages = new Map(stageRows.map((r) => [r.stage, r]));
   const biscuit = biscuitById(dunk.biscuitId);
 
   return (
@@ -199,23 +212,39 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
       <p className="label">The twelve, as performed</p>
       <ol className="mt-3 divide-y divide-line border border-line text-sm">
         {TWELVE.map((rung) => {
-          const done = reached(rung.day, dunk);
+          const row = stages.get(rung.day);
+          // The record if there is one; the old inference only for dunks
+          // that ran before stages were persisted.
+          const done = row ? true : stages.size === 0 && inferred(rung.day, dunk);
           const standing = STANDING.has(rung.day);
+          const elapsed = took(row?.durationMs ?? null);
           return (
             <li key={rung.day} className={`p-3 ${done ? "" : "opacity-40"}`}>
-              <div className="flex items-baseline gap-3">
-                <span className="w-14 shrink-0 text-xs text-muted">Day {rung.day}</span>
+              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <span className="w-24 shrink-0 text-xs text-muted">
+                  Stage {rung.day} of 12
+                </span>
                 <a className="text-tea hover:underline" href={rung.doc}>
                   {rung.primitive}
                 </a>
-                <span className="ml-auto text-xs text-muted">
-                  {standing ? "in force" : done ? "done" : "pending"}
+                {rung.altDoc ? (
+                  <a className="text-xs text-steam hover:underline" href={rung.altDoc}>
+                    docs ↗
+                  </a>
+                ) : null}
+                <span className="ml-auto text-xs tabular-nums text-muted">
+                  {standing ? "in force" : done ? (elapsed ?? "done") : "pending"}
                 </span>
               </div>
-              <p className="mt-1 pl-[4.25rem] text-muted">{rung.gag}</p>
-              <code className="mt-1 block overflow-x-auto pl-[4.25rem] text-xs text-steam">
+              <p className="mt-1 text-muted sm:pl-[6.75rem]">{rung.gag}</p>
+              {/* What it actually did on this run, not what it does in general. */}
+              {row ? (
+                <p className="mt-1 text-xs text-steam sm:pl-[6.75rem]">{row.detail}</p>
+              ) : null}
+              <code className="mt-1 block overflow-x-auto text-xs text-steam sm:pl-[6.75rem]">
                 {rung.config}
               </code>
+              <p className="mt-1 text-xs text-muted/70 sm:pl-[6.75rem]">{rung.file}</p>
             </li>
           );
         })}
