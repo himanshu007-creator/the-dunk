@@ -3,9 +3,15 @@ import type { Metadata } from "next";
 import { Disclosure } from "@/components/disclosure";
 import Link from "next/link";
 import { Refresh } from "@/app/refresh";
+import { Beats } from "./beats";
+import { Panel } from "./panel";
 import { Replay } from "./replay";
 import { Verdict } from "./verdict";
-import { awaitingWitness, findingsForMany, reviewerAccuracy } from "@/db/queries";
+import {
+  awaitingWitness,
+  findingsForMany,
+  reviewerAccuracy,
+} from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
 
 export const metadata: Metadata = {
@@ -23,13 +29,13 @@ export default function WitnessPage() {
       <p className="label">Somebody else&apos;s biscuit</p>
       <h1 className="display mt-2 text-act text-tea">Be the judge</h1>
       <p className="mt-3 text-base text-ink">
-        A stranger dunked a biscuit and let go. Below are the measurements
-        taken off it. You decide: did it survive, or did it break?
+        A stranger dunked a biscuit and let go. Below are the measurements taken
+        off it. You decide: did it survive, or did it break?
       </p>
       <p className="mt-3 text-sm text-muted">
         You are shown what was measured. You are not shown what the Apparatus
-        concluded — that would be telling. You can be wrong, and if you are,
-        the person whose biscuit it was will be told exactly how wrong.
+        concluded — that would be telling. You can be wrong, and if you are, the
+        person whose biscuit it was will be told exactly how wrong.
       </p>
 
       <Disclosure
@@ -48,7 +54,13 @@ export default function WitnessPage() {
         </p>
       </Disclosure>
 
-      <Suspense fallback={<p className="label steeping mt-8">looking for unobserved biscuits…</p>}>
+      <Suspense
+        fallback={
+          <p className="label steeping mt-8">
+            looking for unobserved biscuits…
+          </p>
+        }
+      >
         <Queue />
       </Suspense>
     </main>
@@ -56,7 +68,10 @@ export default function WitnessPage() {
 }
 
 async function Queue() {
-  const [queue, accuracy] = await Promise.all([awaitingWitness(), reviewerAccuracy()]);
+  const [queue, accuracy] = await Promise.all([
+    awaitingWitness(),
+    reviewerAccuracy(),
+  ]);
   const evidence = await findingsForMany(queue.map((d) => d.id));
 
   return (
@@ -103,48 +118,46 @@ async function Queue() {
                   <p className="mt-1 text-xs text-muted">{biscuit.note}</p>
                 ) : null}
 
-                {/* Watch what they actually did before reading what was
-                    measured. The replay is the act; the findings are the
-                    evidence; the verdict is yours. */}
-                <div className="mt-4 sm:flex sm:items-start sm:gap-5">
-                  <Replay
-                    biscuit={biscuit ?? null}
-                    tempC={d.teaTempC}
-                    depthMm={d.immersionMm ?? d.requestedDepthMm ?? 12}
-                    seconds={d.immersionSeconds ?? 1}
-                    cupColor={d.cupColor}
-                    cupText={d.cupText}
-                  />
-                  <p className="mt-3 flex-1 text-sm text-muted sm:mt-0">
-                    Their cup, their biscuit, lowered to{" "}
-                    <span className="tabular-nums text-tea">
-                      {(d.immersionMm ?? d.requestedDepthMm ?? 0).toFixed(0)} mm
-                    </span>{" "}
-                    and held for{" "}
-                    <span className="tabular-nums text-tea">
-                      {(d.immersionSeconds ?? 0).toFixed(1)} s
-                    </span>
-                    . How far the tea climbed into it is not shown — that is
-                    the part you are being asked to judge.
-                  </p>
-                </div>
+                {/* Three beats, in the order a person would want them:
+                    watch what they did, read what was measured, then rule.
+                    The replay is the act; the findings are the evidence; the
+                    verdict is yours. */}
+                <Beats>
+                  <div
+                    data-beat
+                    className="mt-4 sm:flex sm:items-start sm:gap-5"
+                  >
+                    <Replay
+                      biscuit={biscuit ?? null}
+                      tempC={d.teaTempC}
+                      depthMm={d.immersionMm ?? d.requestedDepthMm ?? 12}
+                      seconds={d.immersionSeconds ?? 1}
+                      cupColor={d.cupColor}
+                      cupText={d.cupText}
+                    />
+                    <p className="mt-3 flex-1 text-sm text-muted sm:mt-0">
+                      Their cup, their biscuit, lowered to{" "}
+                      <span className="tabular-nums text-tea">
+                        {(d.immersionMm ?? d.requestedDepthMm ?? 0).toFixed(0)}{" "}
+                        mm
+                      </span>{" "}
+                      and held for{" "}
+                      <span className="tabular-nums text-tea">
+                        {(d.immersionSeconds ?? 0).toFixed(1)} s
+                      </span>
+                      . How far the tea climbed into it is not shown — that is
+                      the part you are being asked to judge.
+                    </p>
+                  </div>
 
-                <p className="label mt-5">
-                  Panel findings — {findings.length} of 12, committed in{" "}
-                  {d.ledgerWrites} write{d.ledgerWrites === 1 ? "" : "s"}
-                </p>
-                <ul className="mt-2 grid gap-x-6 gap-y-1 text-xs md:grid-cols-2">
-                  {findings.map((f) => (
-                    <li key={f.id} className="flex gap-2">
-                      <span className="shrink-0 text-tea">{f.value.toFixed(2)}</span>
-                      <span className="text-muted">{f.finding}</span>
-                    </li>
-                  ))}
-                </ul>
+                  <div data-beat>
+                    <Panel findings={findings} ledgerWrites={d.ledgerWrites} />
+                  </div>
 
-                <div className="mt-4">
-                  <Verdict dunkId={d.id} />
-                </div>
+                  <div data-beat className="mt-4">
+                    <Verdict dunkId={d.id} />
+                  </div>
+                </Beats>
               </article>
             );
           })

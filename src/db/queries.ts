@@ -69,13 +69,26 @@ export async function awaitingWitness(limit = 12) {
 }
 
 /** One query for the whole queue's evidence, rather than one per dunk. */
+/**
+ * The property that hands the reviewer the answer.
+ *
+ * `moisture-ingress` reports "Predicted survivable immersion 1.46 s", and the
+ * card header already says the biscuit was held 2.7 s. Those two numbers
+ * together are not evidence, they are the verdict, and a bench where you
+ * cannot be wrong is a form rather than a game. It stays on the dunker's own
+ * result page, where it has consequence.
+ */
+const WITHHELD_FROM_THE_BENCH = "moisture-ingress";
+
 export async function findingsForMany(dunkIds: string[]) {
   if (dunkIds.length === 0) return new Map<string, Finding[]>();
-  const rows = await db
-    .select()
-    .from(measurements)
-    .where(inArray(measurements.dunkId, dunkIds))
-    .orderBy(measurements.id);
+  const rows = (
+    await db
+      .select()
+      .from(measurements)
+      .where(inArray(measurements.dunkId, dunkIds))
+      .orderBy(measurements.id)
+  ).filter((r) => r.property !== WITHHELD_FROM_THE_BENCH);
 
   const byDunk = new Map<string, Finding[]>();
   for (const row of rows) {
