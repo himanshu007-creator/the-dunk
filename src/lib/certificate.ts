@@ -12,16 +12,28 @@
 const SIZE = 1080;
 
 const PALETTE = {
-  void: "#0a0806",
-  ink: "#ece4d4",
-  muted: "#9d9183",
-  tea: "#c8842a",
-  survived: "#85b26a",
-  lost: "#e05a3c",
+  void: "#efe7d6",
+  ink: "#1c1814",
+  muted: "#5c5345",
+  tea: "#6f4512",
+  survived: "#396130",
+  lost: "#a8321e",
 };
 
-const MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
-const SERIF = '"Instrument Serif", Georgia, serif';
+/**
+ * next/font rewrites every family to a generated name (__Fraunces_a1b2c3),
+ * so a literal "Fraunces" here would silently fall back to Georgia and the
+ * certificate would stop matching the site. Read the resolved value off the
+ * document instead, with a plain fallback for the server and for tests.
+ */
+function familyFrom(token: string, fallback: string): string {
+  if (typeof window === "undefined") return fallback;
+  const v = getComputedStyle(document.documentElement).getPropertyValue(token).trim();
+  return v || fallback;
+}
+
+const MONO = familyFrom("--font-mono", "ui-monospace, Menlo, monospace");
+const SERIF = familyFrom("--font-display", "Georgia, serif");
 
 export type CertificateInput = {
   svg: SVGSVGElement;

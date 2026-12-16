@@ -1,23 +1,41 @@
 import { SoundToggle } from "@/components/sound-toggle";
 import { Splash } from "@/components/splash";
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
+import { Fraunces, Martian_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import Link from "next/link";
 import "./globals.css";
 import { DESCRIPTION, FAQ, KEYWORDS, SITE_NAME, SITE_URL, TAGLINE, outbound } from "@/lib/site";
 
-const display = Instrument_Serif({
+// Display. SOFT and WONK are the whole reason for this face: WONK substitutes
+// splayed-leg R and flared y ("old style gone wrong"), SOFT runs from razor
+// terminals to ink-bled blobs. next/font ships wght ONLY unless axes are named.
+// opsz is deliberately omitted: it costs 58.8 KB and we letterspace by hand.
+const display = Fraunces({
   subsets: ["latin"],
-  weight: "400",
-  variable: "--font-instrument-serif",
+  axes: ["SOFT", "WONK"],
+  variable: "--font-fraunces",
   display: "swap",
 });
 
-const mono = IBM_Plex_Mono({
+// Data, readouts, the ledger. Never prose: a 0.75em advance means a 40-char
+// field needs 40ch = 30rem, so fixed widths cannot be shared with the text face.
+const mono = Martian_Mono({
   subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-plex-mono",
+  variable: "--font-martian",
   display: "swap",
+});
+
+// Text. Self-hosted because Google's CDN serves Literata with a GSUB table
+// containing only `frac pnum tnum` — smcp, c2sc and onum are stripped. This
+// subset carries all of them plus Greek and maths in 87 KB against the CDN's
+// 174 KB, and opsz is instanced to 14 so only wght varies.
+const text = localFont({
+  src: "./fonts/literata-subset.woff2",
+  variable: "--font-literata",
+  display: "swap",
+  weight: "200 900",
+  adjustFontFallback: "Times New Roman",
 });
 
 export const metadata: Metadata = {
@@ -54,8 +72,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0806",
-  colorScheme: "dark",
+  themeColor: "#efe7d6",
+  colorScheme: "light",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -106,14 +124,15 @@ const jsonLd = {
   ],
 };
 
+// "be the judge" already goes to /witness; two links to one page in a single
+// bar reads as unconsidered.
 const NAV = [
-  ["/witness", "review bench"],
   ["/physics", "the physics"],
 ] as const;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-GB" className={`${display.variable} ${mono.variable}`}>
+    <html lang="en-GB" className={`${display.variable} ${text.variable} ${mono.variable}`}>
       <body className="min-h-dvh antialiased">
         <script
           type="application/ld+json"

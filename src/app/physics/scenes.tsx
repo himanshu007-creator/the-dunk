@@ -70,14 +70,14 @@ function PoreFigure() {
     >
       <defs>
         <linearGradient id="pore-tea" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#8a4f17" />
-          <stop offset="100%" stopColor="#5a3010" />
+          <stop offset="0%" stopColor="#a5661f" />
+          <stop offset="100%" stopColor="#7a451a" />
         </linearGradient>
       </defs>
 
       {/* The crumb either side of one pore. */}
-      <rect x="40" y="16" width="70" height="198" fill="#2a2018" />
-      <rect x="190" y="16" width="70" height="198" fill="#2a2018" />
+      <rect x="40" y="16" width="70" height="198" fill="#cdbfa4" />
+      <rect x="190" y="16" width="70" height="198" fill="#cdbfa4" />
 
       {/* Tea, and the meniscus that is pulling it up. */}
       <path
@@ -89,22 +89,22 @@ function PoreFigure() {
         data-part="meniscus"
         d="M110 118 Q150 138 190 118"
         fill="none"
-        stroke="#d9a441"
+        stroke="#8a5a18"
         strokeWidth="2.5"
       />
 
       {/* gamma — the surface pulling itself in, at the meniscus. */}
       <g data-part="gamma" opacity="0.35">
-        <path d="M118 121 l-9 -7" stroke="#d9a441" strokeWidth="2" fill="none" />
-        <path d="M182 121 l9 -7" stroke="#d9a441" strokeWidth="2" fill="none" />
-        <circle cx="109" cy="114" r="2.5" fill="#d9a441" />
-        <circle cx="191" cy="114" r="2.5" fill="#d9a441" />
+        <path d="M118 121 l-9 -7" stroke="#8a5a18" strokeWidth="2" fill="none" />
+        <path d="M182 121 l9 -7" stroke="#8a5a18" strokeWidth="2" fill="none" />
+        <circle cx="109" cy="114" r="2.5" fill="#8a5a18" />
+        <circle cx="191" cy="114" r="2.5" fill="#8a5a18" />
       </g>
 
       {/* D — the gap itself. */}
       <g data-part="D" opacity="0.35">
-        <path d="M110 56 H190" stroke="#8ea2b4" strokeWidth="1.5" />
-        <path d="M110 51 v10 M190 51 v10" stroke="#8ea2b4" strokeWidth="1.5" />
+        <path d="M110 56 H190" stroke="#2b5e6a" strokeWidth="1.5" />
+        <path d="M110 51 v10 M190 51 v10" stroke="#2b5e6a" strokeWidth="1.5" />
       </g>
 
       {/* theta — where the liquid meets the wall. */}
@@ -112,19 +112,19 @@ function PoreFigure() {
         <path
           d="M110 156 A 38 38 0 0 0 133 127"
           fill="none"
-          stroke="#7fb38a"
+          stroke="#396130"
           strokeWidth="2"
         />
-        <path d="M110 118 v42" stroke="#7fb38a" strokeWidth="1.4" strokeDasharray="3 3" />
+        <path d="M110 118 v42" stroke="#396130" strokeWidth="1.4" strokeDasharray="3 3" />
       </g>
 
       {/* eta — the liquid resisting being dragged up. */}
       <g data-part="eta" opacity="0.35">
-        <path d="M122 176 H178 M126 190 H174 M130 204 H170" stroke="#c98f4a" strokeWidth="1.5" />
+        <path d="M122 176 H178 M126 190 H174 M130 204 H170" stroke="#9c7a44" strokeWidth="1.5" />
       </g>
 
       {/* Walls last, so nothing overlaps them. */}
-      <path d="M110 16 V214 M190 16 V214" stroke="#4a3a2a" strokeWidth="2" />
+      <path d="M110 16 V214 M190 16 V214" stroke="#1c1814" strokeWidth="2" />
     </svg>
   );
 }
@@ -159,7 +159,7 @@ export function EquationScene() {
         gsap
           .timeline()
           .to(`[data-part="${key}"]`, { opacity: 1, duration: 0.2 }, 0)
-          .to(`[data-term="${key}"]`, { color: "#e8c07d", scale: 1.12, duration: 0.2 }, 0)
+          .to(`[data-term="${key}"]`, { color: "#8a5a18", scale: 1.12, duration: 0.2 }, 0)
           .to(`[data-label="${key}"]`, { autoAlpha: 1, y: 0, duration: 0.25 }, 0);
 
       const dim = (key: string) =>
@@ -182,7 +182,11 @@ export function EquationScene() {
             start: "top top",
             // Pixels, not vh: on a phone-sized viewport vh changes when the
             // address bar hides and the pin distance changes underneath you.
-            end: "+=2000",
+            // 1100, not 2000: four terms at 500px each is scroll-jacking by
+            // length. The usability work is consistent that a pinned section
+            // is tolerable only when it is SHORT and delivers something, and
+            // 275px a term still reads comfortably.
+            end: "+=1100",
             pin: true,
             scrub: 0.6,
             anticipatePin: 1,
@@ -326,7 +330,8 @@ export function RootTScene() {
         const st = ScrollTrigger.create({
           trigger: root.current,
           start: "top top",
-          end: "+=1600",
+          // Short, for the same reason the equation scene is. See there.
+          end: "+=900",
           pin: true,
           scrub: true,
           anticipatePin: 1,
@@ -382,9 +387,9 @@ export function RootTScene() {
 
         <div className="flex items-end gap-5">
           <svg viewBox="-16 -14 334 192" className="h-auto w-full max-w-sm" aria-hidden="true">
-            <path d="M0 150 H300 M0 0 V150" stroke="#3a3028" strokeWidth="1.5" fill="none" />
-            <path data-curve d="" fill="none" stroke="#d9a441" strokeWidth="2.5" />
-            <circle data-dot cx="0" cy="150" r="5" fill="#e8c07d" />
+            <path d="M0 150 H300 M0 0 V150" stroke="#8a7c60" strokeWidth="1.5" fill="none" />
+            <path data-curve d="" fill="none" stroke="#8a5a18" strokeWidth="2.5" />
+            <circle data-dot cx="0" cy="150" r="5" fill="#8a5a18" />
             <text x="300" y="166" textAnchor="end" className="fill-muted" fontSize="10">
               time →
             </text>
@@ -395,9 +400,9 @@ export function RootTScene() {
 
           {/* The same number, on a biscuit, because a curve is not a biscuit. */}
           <svg viewBox="0 28 48 62" className="h-28 w-auto shrink-0 sm:h-40" aria-hidden="true">
-            <rect x="6" y="32" width="36" height="54" rx="3" fill="#c9a06a" />
-            <rect data-wet x="6" y="85.5" width="36" height="0.5" rx="2" fill="#7a4a1c" />
-            <rect x="6" y="32" width="36" height="54" rx="3" fill="none" stroke="#8a6b44" strokeWidth="1" />
+            <rect x="6" y="32" width="36" height="54" rx="3" fill="#dcc49a" />
+            <rect data-wet x="6" y="85.5" width="36" height="0.5" rx="2" fill="#7a451a" />
+            <rect x="6" y="32" width="36" height="54" rx="3" fill="none" stroke="#1c1814" strokeWidth="1" />
           </svg>
         </div>
       </div>

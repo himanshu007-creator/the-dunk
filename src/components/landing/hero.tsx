@@ -41,13 +41,20 @@ export function Hero() {
           type: splitBy,
           autoSplit: true,
           mask: splitBy,
-        });
-        gsap.set(heading, { opacity: 1 });
-        gsap.from(split[splitBy], {
-          yPercent: 110,
-          duration: MOTION.scene,
-          ease: "expo.out",
-          stagger: splitBy === "chars" ? 0.025 : 0.08,
+          // The animation MUST be built in here and returned. autoSplit
+          // re-splits when the font loads or the width changes, which
+          // reverts these elements and makes new ones; a tween created
+          // outside would be left animating detached nodes. Returning it
+          // lets SplitText revert the old one and carry the progress over.
+          onSplit(self) {
+            gsap.set(heading, { opacity: 1 });
+            return gsap.from(self[splitBy], {
+              yPercent: 110,
+              duration: MOTION.scene,
+              ease: "expo.out",
+              stagger: splitBy === "chars" ? 0.025 : 0.08,
+            });
+          },
         });
         return () => split.revert();
       };
@@ -63,51 +70,64 @@ export function Hero() {
   return (
     <section
       ref={root}
-      // dvh, not vh: on iOS the address bar eats a vh-sized hero and takes
-      // the calls to action with it.
-      className="relative flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center px-5 py-6"
+      // Content-height on purpose. A forced 100dvh hero is the single most
+      // common generated-landing-page pattern, and it spends one of the two
+      // screenfuls that carry 74% of viewing time on empty space while
+      // hiding the fact that the page continues. Letting the next section's
+      // top edge show is what tells a reader to keep going.
+      className="relative mx-auto max-w-6xl px-5 pt-8 pb-14 md:pt-12"
     >
+      {/* Title block, ranged left, as a plate is titled. */}
       <p className="label">One biscuit. One cup of tea.</p>
 
       <h1
         data-headline
-        className="display mt-2 text-center text-hero leading-[0.92] opacity-0"
+        className="display d-hero mt-1 text-hero opacity-0"
       >
         THE DUNK
       </h1>
 
-      <p className="mt-2 max-w-md text-center text-sm text-muted sm:text-lede">
-        A hand swings a biscuit over the tea. Stop it where you dare, then pull
-        it out before it falls in.
-      </p>
+      {/* The figure sits beside its specification, not under a centred
+          column of it. */}
+      <div className="mt-6 grid items-start gap-8 md:mt-8 md:grid-cols-[1fr_minmax(0,22rem)] md:gap-14">
+        <div className="order-2 md:order-1">
+          <p className="max-w-[42ch] text-lede text-ink">
+            A hand swings a biscuit over the tea. Stop it where you dare, then
+            pull it out before it falls in.
+          </p>
 
-      <div className="mt-4 w-full max-w-sm">
-        <DunkStage compact />
+          {/* Two ways on. Unequal in weight but not in size: the judge path
+              is half the audience and an unjudged dunk is a dead dunk, so
+              the secondary one is lighter, never smaller. */}
+          <div className="mt-6 flex max-w-md flex-col gap-2.5 sm:flex-row">
+            <Link
+              href="/play"
+              data-press
+              data-magnetic
+              className="label flex min-h-14 flex-1 items-center justify-center border border-tea bg-tea/10 px-6 !text-base !tracking-[0.08em] !text-tea transition-colors hover:bg-tea/20"
+            >
+              The full bench →
+            </Link>
+            <Link
+              href="/witness"
+              data-press
+              data-magnetic
+              className="label flex min-h-14 flex-1 items-center justify-center border border-edge px-6 !text-base !tracking-[0.08em] !text-ink transition-colors hover:border-tea hover:bg-tea/10"
+            >
+              Be the judge →
+            </Link>
+          </div>
+
+          <p className="mt-4 text-small text-muted">
+            Free, no sign-up, works on a phone. Takes about twenty seconds.
+          </p>
+        </div>
+
+        <div className="order-1 w-full md:order-2">
+          <DunkStage compact />
+          <p className="fig mt-3">Fig. 1 — the apparatus, live</p>
+        </div>
       </div>
-
-      {/* Two ways on. Unequal in weight but not in size: the judge path is
-          half the audience and an unjudged dunk is a dead dunk, so the
-          secondary one is lighter, never smaller. */}
-      <div className="mt-5 flex w-full max-w-md flex-col gap-2.5 sm:flex-row">
-        <Link
-          href="/play"
-          data-press
-          className="flex min-h-14 flex-1 items-center justify-center border border-tea bg-tea/15 px-6 text-sm tracking-[0.2em] text-tea transition-colors hover:bg-tea/25"
-        >
-          THE FULL BENCH →
-        </Link>
-        <Link
-          href="/witness"
-          data-press
-          className="flex min-h-14 flex-1 items-center justify-center border border-edge px-6 text-sm tracking-[0.2em] text-ink transition-colors hover:border-tea hover:bg-tea/10"
-        >
-          BE THE JUDGE →
-        </Link>
-      </div>
-
-      <p className="mt-4 text-xs text-muted">
-        Free, no sign-up, works on a phone. Takes about twenty seconds.
-      </p>
     </section>
   );
 }

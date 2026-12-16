@@ -21,7 +21,7 @@ export default async function DunkImage({ params }: { params: Promise<{ id: stri
   const held = dunk?.predictedSurvival;
   const settled = held !== null && held !== undefined;
 
-  const accent = !settled ? "#c8842a" : held ? "#85b26a" : "#e05a3c";
+  const accent = !settled ? "#6f4512" : held ? "#396130" : "#a8321e";
   const headline = !settled
     ? "STILL IN THE TEA"
     : held
@@ -46,14 +46,14 @@ export default async function DunkImage({ params }: { params: Promise<{ id: stri
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          background: "#0a0806",
-          color: "#ece4d4",
+          background: "#efe7d6",
+          color: "#1c1814",
           padding: 64,
           border: `10px solid ${accent}`,
         }}
       >
         <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ fontSize: 22, letterSpacing: 8, color: "#9d9183" }}>
+          <div style={{ fontSize: 22, letterSpacing: 8, color: "#5c5345" }}>
             THE DUNK · CERTIFICATE OF IMMERSION
           </div>
           <div
@@ -68,7 +68,7 @@ export default async function DunkImage({ params }: { params: Promise<{ id: stri
             {headline}
           </div>
           {dunk && dunk.soakedMm !== null && dunk.criticalMm !== null ? (
-            <div style={{ fontSize: 32, color: "#ece4d4", marginTop: 24 }}>
+            <div style={{ fontSize: 32, color: "#1c1814", marginTop: 24 }}>
               {dunk.soakedMm.toFixed(1)} mm soaked against a {dunk.criticalMm.toFixed(1)} mm limit
             </div>
           ) : null}
@@ -77,7 +77,7 @@ export default async function DunkImage({ params }: { params: Promise<{ id: stri
         <div style={{ display: "flex", gap: 56 }}>
           {facts.map(([label, value]) => (
             <div key={label} style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ fontSize: 18, letterSpacing: 4, color: "#9d9183" }}>
+              <div style={{ fontSize: 18, letterSpacing: 4, color: "#5c5345" }}>
                 {label.toUpperCase()}
               </div>
               <div style={{ fontSize: 34, marginTop: 8 }}>{value}</div>

@@ -24,7 +24,7 @@ export function TwelveRail() {
               rel="noreferrer"
               className="underline-draw -my-1 inline-flex min-h-6 items-center text-xs text-tea"
             >
-              docs ↗
+              docs →
             </a>
           </div>
 

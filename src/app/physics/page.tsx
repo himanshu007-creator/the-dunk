@@ -82,7 +82,7 @@ export default function Physics() {
       </Scene>
 
       {/* 2 — THE PRIZE. */}
-      <Scene className="mx-auto mt-28 max-w-3xl">
+      <Scene className="mx-auto mt-20 max-w-3xl">
         <p className="label" data-rise>
           Bristol, 1999
         </p>
@@ -120,7 +120,7 @@ export default function Physics() {
       </Scene>
 
       {/* 3 — THE FOUR QUANTITIES. Drawings before symbols. */}
-      <Scene className="mx-auto mt-28 max-w-3xl">
+      <Scene className="mx-auto mt-20 max-w-3xl">
         <p className="label" data-rise>
           How the tea gets in
         </p>
@@ -146,7 +146,7 @@ export default function Physics() {
       </div>
 
       {/* 6 — WHY IT ACTUALLY BREAKS. */}
-      <Scene className="mx-auto mt-28 max-w-3xl">
+      <Scene className="mx-auto mt-20 max-w-3xl">
         <p className="label" data-rise>
           Failure
         </p>
@@ -167,7 +167,7 @@ export default function Physics() {
         >
           M&nbsp;&nbsp;= ρ · g · w · h · S² / 2
           <br />M<sub>y</sub> = σ<sub>wet</sub> · w · h² / 6
-          <br />⇒ S<sub>crit</sub> = √( σ<sub>wet</sub> · h / 3ρg )
+          <br />→ S<sub>crit</sub> = √( σ<sub>wet</sub> · h / 3ρg )
         </p>
         <p className="mt-4 text-sm leading-relaxed" data-rise>
           Width <em>w</em> appears on both sides and cancels, which gives the
@@ -191,7 +191,7 @@ export default function Physics() {
       </Scene>
 
       {/* 7 — THE PAYOFF, before the reference material rather than after it. */}
-      <Scene className="mx-auto mt-28 max-w-3xl">
+      <Scene className="mx-auto mt-20 max-w-3xl">
         <div
           className="border border-tea/40 bg-tea/5 p-8 text-center"
           data-rise
@@ -274,7 +274,7 @@ export default function Physics() {
       </Scene>
 
       {/* 8 — ACT TWO: the machine, then the honesty, then the sources. */}
-      <Scene className="mx-auto mt-28 max-w-3xl">
+      <Scene className="mx-auto mt-20 max-w-3xl">
         <p className="label" data-rise>
           Act two
         </p>

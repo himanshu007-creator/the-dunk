@@ -34,14 +34,16 @@ export default function Home() {
  */
 function HowItWent() {
   return (
-    <section aria-labelledby="how-heading" className="border-t border-line px-5 py-16">
-      <div className="mx-auto max-w-3xl">
+    <section aria-labelledby="how-heading" className="sheet border-t border-line py-16">
+      <div className="wide">
         <p className="label">What actually happens</p>
-        <h2 id="how-heading" className="display mt-2 text-act">
+        <h2 id="how-heading" className="display d-act mt-1 text-act">
           It is a biscuit. We took it seriously.
         </h2>
+      </div>
 
-        <Reveal className="mt-6 grid gap-5 sm:grid-cols-3">
+      <div>
+        <Reveal className="mt-8 space-y-7" stagger={0.08}>
           {[
             {
               n: "1",
@@ -59,15 +61,22 @@ function HowItWent() {
               d: "Someone who has never met you is shown the measurements and decides whether it survived. Then the physics says whether they were right.",
             },
           ].map(({ n, t, d }) => (
-            <div key={n}>
-              <p className="display text-3xl text-tea">{n}</p>
-              <h3 className="mt-1 text-base text-ink">{t}</h3>
-              <p className="mt-1 text-sm text-muted">{d}</p>
+            <div
+              key={n}
+              className="grid grid-cols-[2.5rem_1fr] items-baseline gap-x-4"
+            >
+              {/* Hanging numeral, as a specification numbers its steps. */}
+              <p className="display d-sub text-sub text-tea-bright">{n}</p>
+              <div>
+                <h3 className="text-lede text-ink">{t}</h3>
+                <p className="mt-1 max-w-[56ch] text-muted">{d}</p>
+              </div>
             </div>
           ))}
         </Reveal>
+      </div>
 
-        <p className="mt-8 text-sm text-muted">
+      <aside className="margin mt-8">
           The survival times are real: they come from the Washburn equation for
           liquid soaking into a porous solid, which is the same physics Len
           Fisher won an Ig Nobel Prize for applying to biscuits in 1999.{" "}
@@ -75,10 +84,10 @@ function HowItWent() {
             The full derivation is here
           </Link>
           .
-        </p>
+        </aside>
 
         <Disclosure
-          className="mt-10"
+          className="wide mt-10"
           summary="Show me the machine room"
           hint="For the engineers: all twelve Inngest primitives, with the configuration each one actually runs."
         >
@@ -90,7 +99,6 @@ function HowItWent() {
           </p>
           <TwelveRail />
         </Disclosure>
-      </div>
     </section>
   );
 }
@@ -113,18 +121,21 @@ async function Ledger() {
   ];
 
   return (
-    <section aria-labelledby="ledger-heading" className="border-t border-line px-5 py-16">
-      <div className="mx-auto max-w-3xl">
+    <section aria-labelledby="ledger-heading" className="sheet rule-double py-16">
+      <div className="wide">
         <p className="label">The ledger</p>
-        <h2 id="ledger-heading" className="display mt-2 text-act">
+        <h2 id="ledger-heading" className="display d-act mt-1 text-act">
           Everything that has ever been dunked here
         </h2>
+      </div>
 
-        <Reveal className="mt-8 grid grid-cols-2 gap-px bg-line md:grid-cols-4" stagger={0.06}>
+      <div className="full mt-10">
+        <Reveal className="grid grid-cols-2 gap-px bg-line md:grid-cols-4" stagger={0.06}>
           {stats.map(({ label, value, suffix }) => (
-            <div key={label} className="bg-void p-5">
+            <div key={label} className="bg-void px-5 py-6">
               <p className="label">{label}</p>
-              <p className="display mt-1 text-3xl text-tea">
+              {/* tabular-nums or the column jitters sideways while it counts. */}
+              <p className="display tnum d-sub mt-1 text-sub text-tea-bright">
                 <CountUp value={value} suffix={suffix ?? ""} />
               </p>
             </div>
@@ -176,10 +187,10 @@ async function Ledger() {
                       >
                         {/* Status is never colour alone. */}
                         {d.verdict === "lost"
-                          ? "✕ ruled lost"
+                          ? "ruled lost"
                           : d.verdict === "survived"
-                            ? "✓ ruled held"
-                            : "· awaiting a stranger"}
+                            ? "ruled held"
+                            : "awaiting a stranger"}
                         {ruledIn !== null ? (
                           <span className="text-muted"> in {ruledIn}s</span>
                         ) : null}
@@ -191,14 +202,14 @@ async function Ledger() {
             })
           )}
         </ul>
-
-        <p className="mt-6 text-sm text-muted">
-          Seen a biscuit you have an opinion about?{" "}
-          <Link className="underline-draw text-tea" href="/witness">
-            Rule on a stranger&apos;s dunk →
-          </Link>
-        </p>
       </div>
+
+      <p className="wide mt-7 text-muted">
+        Seen a biscuit you have an opinion about?{" "}
+        <Link className="underline-draw text-tea" href="/witness">
+          Rule on a stranger&apos;s dunk →
+        </Link>
+      </p>
     </section>
   );
 }
@@ -210,18 +221,26 @@ async function Ledger() {
  */
 function Questions() {
   return (
-    <section aria-labelledby="faq-heading" className="border-t border-line px-5 py-16">
-      <div className="mx-auto max-w-3xl">
+    <section aria-labelledby="faq-heading" className="sheet rule-double py-16">
+      <div className="wide">
         <p className="label">Asked often</p>
-        <h2 id="faq-heading" className="display mt-2 text-act">
+        <h2 id="faq-heading" className="display d-act mt-1 text-act">
           Questions about dunking
         </h2>
+      </div>
 
-        <dl className="mt-8 space-y-8">
-          {FAQ.map(({ q, a }) => (
-            <div key={q}>
-              <dt className="display text-xl text-tea">{q}</dt>
-              <dd className="mt-2 text-sm leading-relaxed text-muted">{a}</dd>
+      <div>
+        <dl className="mt-8">
+          {FAQ.map(({ q, a }, i) => (
+            <div
+              key={q}
+              className="rule-dotted grid grid-cols-[2.5rem_1fr] gap-x-4 py-6 first:pt-8"
+            >
+              <span className="fig pt-1.5">{String(i + 1).padStart(2, "0")}</span>
+              <div>
+              <dt className="display d-sub text-lede text-tea">{q}</dt>
+              <dd className="mt-2 text-muted">{a}</dd>
+              </div>
             </div>
           ))}
         </dl>

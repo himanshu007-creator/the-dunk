@@ -14,7 +14,7 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "#0a0806",
+          background: "#efe7d6",
         }}
       >
         <svg width="64" height="64" viewBox="0 0 64 64">
@@ -22,8 +22,8 @@ export default function Icon() {
           <circle cx="26" cy="21" r="2" fill="#a97c45" />
           <circle cx="36" cy="25" r="2" fill="#a97c45" />
           <circle cx="30" cy="31" r="2" fill="#a97c45" />
-          <path d="M 0 38 H 64 V 64 H 0 Z" fill="#0a0806" />
-          <rect x="4" y="36" width="56" height="5" rx="2" fill="#c8842a" />
+          <path d="M 0 38 H 64 V 64 H 0 Z" fill="#efe7d6" />
+          <rect x="4" y="36" width="56" height="5" rx="2" fill="#6f4512" />
         </svg>
       </div>
     ),

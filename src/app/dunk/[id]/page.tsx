@@ -237,7 +237,7 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
                     className="-my-1 inline-flex min-h-6 items-center text-xs text-steam hover:underline"
                     href={rung.altDoc}
                   >
-                    docs ↗
+                    docs →
                   </a>
                 ) : null}
                 <span className="ml-auto text-xs tabular-nums text-muted">

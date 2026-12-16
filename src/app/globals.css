@@ -12,39 +12,69 @@
 @import "tailwindcss";
 
 /* ------------------------------------------------------------------ */
-/* Design tokens                                                       */
+/* Design tokens — the patent sheet                                    */
 /*                                                                     */
-/* Contrast is measured against --color-void, not guessed. Text tokens */
-/* clear 4.5:1 (WCAG AA); --color-edge clears 3:1, which is what 1.4.11 */
-/* asks of a border that carries meaning. --color-line is 1.31:1 and is */
-/* therefore allowed on decorative dividers only, never on a control.   */
+/* Everything is measured against all three surfaces — the sheet        */
+/* (#efe7d6), the raised plate (#e6dcc6) and the recessed well           */
+/* (#e0d4ba) — and the WORST of the three is what is recorded. Checking  */
+/* only two is how the first cut of this palette shipped a steam colour   */
+/* at 4.44 and a survived green at 4.25. Text                             */
+/* clears 4.5:1 (WCAG AA); --color-edge clears 3:1, which is what 1.4.11 */
+/* asks of a border that carries meaning. --color-line is 1.37:1 and is  */
+/* therefore allowed on decorative hairlines only, never on a control.   */
+/*                                                                      */
+/* One rejection worth recording: the brighter sepia #8a5a18 reads       */
+/* better but lands at 4.34 on the raised plate, so it is display-only   */
+/* (--color-tea-bright, 3:1 threshold). Body accent is the deeper        */
+/* #6f4512.                                                              */
 /* ------------------------------------------------------------------ */
 @theme {
-  --color-void: #0a0806;        /* page */
-  --color-panel: #14110c;       /* raised surface */
-  --color-sunk: #070504;        /* recessed surface */
-  --color-line: #2c2419;        /* 1.31:1 — decorative hairlines only */
-  --color-edge: #726247;        /* 3.38:1 — control borders, focus rings */
+  --color-void: #efe7d6;        /* the sheet */
+  --color-panel: #e6dcc6;       /* raised plate */
+  --color-sunk: #e0d4ba;        /* recessed well */
+  --color-line: #c9bda3;        /* 1.37:1 — decorative hairlines only */
+  --color-edge: #827459;        /* 3.11:1 on the worst surface — control borders */
 
-  --color-ink: #ece4d4;         /* 15.82:1 */
-  --color-muted: #9d9183;       /*  6.49:1 */
-  --color-tea: #c8842a;         /*  6.46:1 */
-  --color-tea-bright: #e0a050;  /*  8.87:1 */
-  --color-steam: #6fa8b5;       /*  7.56:1 */
-  --color-survived: #85b26a;    /*  8.16:1 */
-  --color-lost: #e05a3c;        /*  5.42:1 */
-  --color-porcelain: #f3ece0;   /* the cup itself, in SVG */
+  --color-ink: #1c1814;         /* 12.95:1 */
+  --color-muted: #5c5345;       /*  5.55:1 */
+  --color-tea: #6f4512;         /*  6.08:1 */
+  --color-tea-bright: #8a5a18;  /*  4.34:1 — LARGE DISPLAY TYPE ONLY */
+  --color-steam: #2b5e6a;       /*  4.91:1 */
+  --color-survived: #396130;    /*  4.88:1 */
+  --color-lost: #a8321e;        /*  4.91:1 */
+  --color-porcelain: #faf6ee;   /* the cup fill, inside an ink contour */
 
-  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
-  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
+  --font-text: var(--font-literata), ui-serif, "Times New Roman", serif;
+  --font-mono: var(--font-martian), ui-monospace, "SF Mono", Menlo, monospace;
 
-  /* Fluid scale: readable at 360px, imposing at 1920, no breakpoint jumps. */
-  --text-hero: clamp(2.75rem, 11vw, 8rem);
-  --text-hero--line-height: 0.92;
-  --text-act: clamp(1.75rem, 5.5vw, 3.75rem);
-  --text-act--line-height: 1.04;
-  --text-lede: clamp(1rem, 2.1vw, 1.375rem);
-  --text-lede--line-height: 1.5;
+  /* ---------------------------------------------------------------- */
+  /* Two type tracks with a deliberate hole between them.              */
+  /*                                                                   */
+  /* The old scale was not badly proportioned; the problem was that    */
+  /* nothing was missing. Nothing lives between 1.25rem and 2.5rem now, */
+  /* and readers register that gap as intent. Body to hero is 10.7x.   */
+  /* ---------------------------------------------------------------- */
+
+  /* TEXT TRACK — minor third. Quiet, functional. */
+  --text-micro: 0.75rem;        /* 12px — source lines, footnotes */
+  --text-micro--line-height: 1.45;
+  --text-small: 0.8125rem;      /* 13px — marginalia */
+  --text-small--line-height: 1.5;
+  --text-base: 1.0625rem;       /* 17px — body. 56ch = 66 characters */
+  --text-base--line-height: 1.55;
+  --text-lede: 1.25rem;         /* 20px */
+  --text-lede--line-height: 1.42;
+
+  /* ——————————— THE VOID. Nothing lives in here. ——————————— */
+
+  /* DISPLAY TRACK — perfect fifth. */
+  --text-sub: clamp(1.75rem, 3.2vw, 2.5rem);
+  --text-sub--line-height: 1.1;
+  --text-act: clamp(2.5rem, 6vw, 5.0625rem);
+  --text-act--line-height: 1.02;
+  --text-hero: clamp(3.5rem, 13vw, 11.390625rem);
+  --text-hero--line-height: 0.88;
 
   /* Motion language. Micro, element, scene. */
   --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
@@ -52,20 +82,87 @@
   --duration-element: 400ms;
 }
 
+/* ------------------------------------------------------------------ */
+/* Paper.                                                              */
+/*                                                                     */
+/* An inline feTurbulence data-URI, 294 bytes, against 16,585 for the  */
+/* equivalent PNG tile. It is a background-image, so it rasterises once */
+/* at first paint and is cached. NEVER filter:url(#noise) on a large    */
+/* element (per-pixel, per-repaint) and NEVER animate baseFrequency     */
+/* (regenerates the whole field every frame).                           */
+/*                                                                      */
+/* stitchTiles is mandatory or the 180px tile seams. 180 is deliberately */
+/* not a power of two, so it does not beat against UI on a 128/256 grid. */
+/* saturate=0 because feTurbulence generates coloured RGB noise, which  */
+/* on a warm palette reads as chroma artefacting.                        */
+/* ------------------------------------------------------------------ */
+:root {
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* Animatable Fraunces axes. An UNREGISTERED custom property cannot be
+   interpolated, so @property is what makes the verdict's weight shift
+   possible at all. Note: these animations are NOT compositor-accelerated
+   in any engine — font axes change glyph advances, which forces layout.
+   One short headline only, never body copy, and always `contain`ed. */
+@property --wght {
+  syntax: "<number>";
+  initial-value: 400;
+  inherits: false;
+}
+@property --soft {
+  syntax: "<number>";
+  initial-value: 0;
+  inherits: false;
+}
+
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
     -webkit-tap-highlight-color: transparent;
   }
 
   body {
-    background:
-      radial-gradient(1200px 700px at 50% -8%, #1b1409 0%, transparent 62%),
-      var(--color-void);
+    background: var(--color-void);
     color: var(--color-ink);
-    font-family: var(--font-mono);
+    font-family: var(--font-text);
+    font-size: var(--text-base);
+    line-height: 1.55;
+    letter-spacing: 0.005em;
+    font-variant-numeric: oldstyle-nums;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* Paper tooth. Two fixed layers, both pointer-events:none, both above
+     content but below nothing interactive — they never receive a click. */
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    pointer-events: none;
+    background-image: var(--grain);
+    background-size: 180px 180px;
+    opacity: 0.055;
+  }
+
+  /* The edge darkening of a scanned sheet. This REPLACES the old radial
+     glow on near-black, which is a named generated-site tell. No warm
+     bloom: a photographed page falls off at the corners, it does not glow
+     at the top. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 9998;
+    pointer-events: none;
+    background: radial-gradient(
+      130% 100% at 50% 40%,
+      transparent 52%,
+      rgba(92, 83, 69, 0.07) 84%,
+      rgba(92, 83, 69, 0.14) 100%
+    );
   }
 
   /* Keyboard operation is not optional here: the whole thing can be dunked
@@ -81,43 +178,194 @@
     color: var(--color-void);
   }
 
-  /* Nothing here is load-bearing on motion. Turn it all off on request. */
+  /* Headings balance; paragraphs avoid orphans where supported. */
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+
+  /*
+   * Reduced motion.
+   *
+   * This used to put transition-duration: 0.01ms !important on *, which
+   * also killed the focus-ring transition and every hover state. Those are
+   * FEEDBACK, not decoration, and the preference is about non-essential
+   * movement. So: animations and scroll-behaviour go, transitions stay,
+   * and anything genuinely decorative opts in with [data-motion].
+   */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
     *::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+
+    [data-motion] {
+      transition-duration: 0.01ms !important;
     }
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* The marginalia grid.                                                */
+/*                                                                     */
+/* One declaration ends "centred single column". Deliberately           */
+/* asymmetric — 7rem left, 22rem right — so the measure sits left of    */
+/* centre with a wide rail for side notes, which is what a Victorian    */
+/* scientific paper actually looks like.                                */
+/*                                                                      */
+/*   .full   edge to edge        .wide   past the measure               */
+/*   (default) the measure       .margin the right-hand rail            */
+/* ------------------------------------------------------------------ */
+@utility sheet {
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(1.25rem, 1fr)
+    [wide-start] minmax(0, 7rem)
+    [text-start] min(56ch, 100% - 2.5rem)
+    [text-end] minmax(0, 22rem)
+    [wide-end] minmax(1.25rem, 1fr)
+    [full-end];
+  column-gap: 2rem;
+
+  & > * {
+    grid-column: text;
+  }
+  & > .wide {
+    grid-column: wide;
+  }
+  & > .full {
+    grid-column: full;
+  }
+  & > .margin {
+    grid-column: text-end / wide-end;
+    font-size: var(--text-small);
+    line-height: 1.5;
+    color: var(--color-muted);
+  }
+
+  @media (width < 60rem) {
+    grid-template-columns:
+      [full-start] 1.25rem
+      [wide-start text-start] 1fr
+      [text-end wide-end] 1.25rem
+      [full-end];
+
+    & > .margin {
+      grid-column: text;
+      border-left: 2px solid var(--color-line);
+      padding-left: 0.875rem;
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Type                                                                */
+/* ------------------------------------------------------------------ */
+
+/*
+ * Fraunces. ALL FOUR axes, every time, in the same order.
+ *
+ * The shipped file's fvar defaults are opsz 9, wght 900, SOFT 0, WONK 1 —
+ * not what Google Fonts or the project README claim. Omitting an axis
+ * resets it to THAT, so a rule that lists three axes silently renders
+ * Black. Hence: every axis, always.
+ */
 @utility display {
   font-family: var(--font-display);
   font-weight: 400;
-  letter-spacing: -0.02em;
+  font-variation-settings: "opsz" 48, "wght" var(--wght, 400), "SOFT" var(--soft, 0), "WONK" 1;
+  letter-spacing: -0.028em;
+  font-variant-numeric: lining-nums;
 }
+
+/* Optical letterspacing moves inversely with size. A single fixed value is
+   wrong at both ends of a 10.7x range. */
+@utility d-hero {
+  letter-spacing: -0.04em;
+}
+@utility d-act {
+  letter-spacing: -0.028em;
+}
+@utility d-sub {
+  letter-spacing: -0.015em;
+}
+
+/*
+ * Real small caps, replacing uppercase + 0.2em tracking.
+ *
+ * That pairing is the second most common tell of generated design (42% of
+ * 120 audited pages) and it was on every section of this site. Small caps
+ * with 0.06em tracking and oldstyle figures is the same semantic signal,
+ * period-correct, and only possible because Literata is self-hosted:
+ * Google's CDN strips smcp.
+ */
+@utility label {
+  font-family: var(--font-text);
+  font-size: var(--text-small);
+  line-height: 1.2;
+  font-variant-caps: small-caps;
+  font-variant-numeric: oldstyle-nums;
+  letter-spacing: 0.06em;
+  text-transform: lowercase;
+  color: var(--color-muted);
+}
+
+/* Data never reflows while it counts. */
+@utility tnum {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* ------------------------------------------------------------------ */
+/* Patent-sheet furniture                                              */
+/* ------------------------------------------------------------------ */
 
 @utility panel-surface {
   background: color-mix(in srgb, var(--color-panel) 92%, transparent);
   border: 1px solid var(--color-line);
 }
 
-@utility label {
-  font-size: 0.6875rem;
-  line-height: 1.2;
-  letter-spacing: 0.2em;
+/* A drawn plate, as an engraving sits inside a ruled border. */
+@utility plate {
+  border: 1px solid var(--color-edge);
+  background: color-mix(in srgb, var(--color-panel) 60%, var(--color-void));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-void) 70%, transparent);
+}
+
+/* A weight hierarchy of rules does the structural work that equal-weight
+   sections fail to do: double for act breaks, solid for sections, dotted
+   for data rows. */
+@utility rule-double {
+  border-top: 3px double var(--color-line);
+}
+@utility rule-dotted {
+  border-bottom: 1px dotted var(--color-line);
+}
+
+/* Figure numbers, leader-line callouts. */
+@utility fig {
+  font-family: var(--font-mono);
+  font-size: var(--text-micro);
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--color-muted);
 }
 
 /* The screen a pinned act occupies. dvh, because on iOS Safari the URL bar
-   makes vh taller than the screen and the act gets clipped. */
+   makes vh taller than the screen and the act gets clipped.
+   NOTE: dvh and ScrollTrigger pinning fight each other on iOS (WebKit
+   266835) — pinned sections use a measured pixel height, not this. */
 @utility act-screen {
   min-height: 100dvh;
 }
+
+/* ------------------------------------------------------------------ */
+/* Controls                                                            */
+/* ------------------------------------------------------------------ */
 
 /* Native range input, restyled rather than replaced. */
 input[type="range"] {

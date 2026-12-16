@@ -30,7 +30,7 @@ export function Disclosure({
           aria-hidden="true"
           className="shrink-0 text-tea transition-transform duration-300 group-open:rotate-45"
         >
-          ＋
+          +
         </span>
       </summary>
       <div className="border-t border-line p-5">{children}</div>

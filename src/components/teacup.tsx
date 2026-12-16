@@ -496,7 +496,7 @@ export function Teacup({
               key={i}
               data-wisp
               d={`M ${x} 140 C ${x - 13} 112, ${x + 13} 96, ${x} 68 C ${x - 10} 48, ${x + 9} 36, ${x} 18`}
-              stroke="#f6efe2"
+              stroke="#7f9aa3"
               strokeWidth={5}
               strokeLinecap="round"
               fill="none"
@@ -507,7 +507,7 @@ export function Teacup({
       </g>
 
       {/* Saucer. */}
-      <ellipse cx="160" cy="296" rx="100" ry="15" fill="#2c2419" opacity="0.5" />
+      <ellipse cx="160" cy="296" rx="100" ry="15" fill="#8a7c60" opacity="0.32" />
       <ellipse cx="160" cy="291" rx="96" ry="14" fill={cupColor} opacity="0.92" />
       <ellipse cx="160" cy="288" rx="74" ry="10" fill={glassLight} opacity="0.85" />
 
@@ -693,10 +693,14 @@ export function Teacup({
 
       {/* The glass in front: a tint, not a wall. */}
       <path d={GLASS} fill={`url(#${ids.glass})`} />
+      {/* Contour. Seven of the eight cup swatches are pale and were chosen
+          to glow against near-black; on paper they need an outline or they
+          vanish, and an outline is what an engraving is made of anyway. */}
+      <path d={GLASS} fill="none" stroke="#1c1814" strokeWidth="2" strokeLinejoin="round" />
       <path
         d="M 92 162 L 112 258"
         stroke="#ffffff"
-        strokeOpacity="0.28"
+        strokeOpacity="0.75"
         strokeWidth="5"
         strokeLinecap="round"
       />
@@ -717,7 +721,7 @@ export function Teacup({
       ) : null}
 
       {/* The surface, and the ring the biscuit makes breaking it. */}
-      <ellipse cx="160" cy={TEA_Y} rx="84" ry="13" fill="#78471a" opacity="0.9" />
+      <ellipse cx="160" cy={TEA_Y} rx="84" ry="13" fill="#6b3f16" opacity="0.95" />
       <ellipse cx="160" cy={TEA_Y - 1} rx="80" ry="11" fill="#9d5f24" opacity="0.75" />
       <ellipse
         data-ripple
@@ -726,13 +730,13 @@ export function Teacup({
         rx="30"
         ry="5"
         fill="none"
-        stroke="#e7c9a0"
+        stroke="#5a3516"
         strokeWidth="1.4"
         opacity="0"
       />
 
       {/* The rim last of all, so the biscuit passes behind it. */}
-      <ellipse cx="160" cy="150" rx="86" ry="14" fill="none" stroke={glassLight} strokeWidth="4.5" opacity="0.95" />
+      <ellipse cx="160" cy="150" rx="86" ry="14" fill="none" stroke="#1c1814" strokeWidth="2" opacity="0.9" />
 
       {/* The timer, above the rim, once the biscuit is actually under. */}
       {timerSeconds != null ? (
@@ -741,7 +745,7 @@ export function Teacup({
           x="160"
           y="40"
           textAnchor="middle"
-          fill="#c8842a"
+          fill="#6f4512"
           fontSize="38"
           fontFamily={MONO}
           letterSpacing="1"
