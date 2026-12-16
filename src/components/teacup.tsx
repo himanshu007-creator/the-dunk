@@ -110,7 +110,7 @@ export const heatOf = (tempC: number) => Math.max(0, Math.min(1, (tempC - 20) / 
 /** Rectangular biscuits are rectangular. The rest are round. */
 const RECTANGULAR = new Set(["bourbon", "parle-g", "graham-cracker", "biscoff"]);
 
-const CRUMB: Record<string, { body: string; edge: string; top?: string }> = {
+export const CRUMB: Record<string, { body: string; edge: string; top?: string }> = {
   digestive: { body: "#c89a5e", edge: "#a97c45" },
   "chocolate-digestive": { body: "#c89a5e", edge: "#a97c45", top: "#4a2c17" },
   "rich-tea": { body: "#dcbd8a", edge: "#bb9a68" },
@@ -123,7 +123,7 @@ const CRUMB: Record<string, { body: string; edge: string; top?: string }> = {
   "graham-cracker": { body: "#c58b4c", edge: "#a26c35" },
 };
 
-const crumbOf = (id: string) => CRUMB[id] ?? { body: "#c89a5e", edge: "#a97c45" };
+export const crumbOf = (id: string) => CRUMB[id] ?? { body: "#c89a5e", edge: "#a97c45" };
 
 /**
  * A literal stack, not `var(--font-mono)`.

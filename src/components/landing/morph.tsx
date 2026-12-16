@@ -5,6 +5,8 @@ import { ScrollTrigger, gsap, useGSAP } from "@/lib/gsap";
 import { branches } from "@/lib/motion";
 import { BISCUIT_SHAPES, CUP_SHAPE, MORPH_ORDER, SHAPE_BOX } from "@/lib/biscuit-shapes";
 import { BISCUITS } from "@/lib/washburn";
+import { crumbOf } from "@/components/teacup";
+import { MARKS } from "./biscuit-marks";
 
 /**
  * FIG. 2 — the catalogue, and the cup it is going into.
@@ -33,19 +35,69 @@ export function Morph() {
       const shape = root.current?.querySelector("[data-morph]");
       if (!shape) return;
 
+      const host = root.current;
+      if (!host) return;
+      const mark = (i: number) => host.querySelector(`[data-mark="${i}"]`);
+      // MORPH_ORDER and BISCUITS are deliberately different orders -- the
+      // morph is sequenced so each silhouette flows into the next, the
+      // schedule is sequenced for reading. Indexing one with the other
+      // highlights the wrong row, which is a lie about what you are seeing.
+      const row = (id: string) => host.querySelector(`[data-row="${id}"]`);
+      const read = (i: number) => {
+        const id = MORPH_ORDER[i];
+        BISCUITS.forEach((b) => row(b.id)?.toggleAttribute("data-reading", b.id === id));
+      };
+      const stop = (n: 0 | 1 | 2) => host.querySelector(`[data-stop="${n}"]`);
+
+      /** Put the figure and the schedule on the same biscuit. */
+      const show = (i: number) => {
+        const id = MORPH_ORDER[i]!;
+        const { body, edge } = crumbOf(id);
+        gsap.set(stop(0), { attr: { "stop-color": body } });
+        gsap.set(stop(1), { attr: { "stop-color": body } });
+        gsap.set(stop(2), { attr: { "stop-color": edge } });
+        MORPH_ORDER.forEach((_, j) => gsap.set(mark(j), { opacity: j === i ? 1 : 0 }));
+        read(i);
+      };
+
       // Reduced motion: a biscuit is simply a biscuit. Nothing is hidden
       // waiting for a trigger it will never get.
       mm.add(branches.still, () => {
         gsap.set(shape, { attr: { d: BISCUIT_SHAPES.digestive } });
+        show(0);
       });
 
-      /** The whole catalogue, then the punchline, as one timeline. */
+      /** The whole catalogue, then the punchline, as one timeline.
+          Each step carries three things besides the outline: the crumb's own
+          colour, its own markings, and which row of the schedule is being
+          read. A Bourbon that morphs into an Oreo while staying the colour
+          of a Digestive is the reason this figure used to read as one
+          biscuit shown ten times. */
       const build = (hold: number) => {
         const tl = gsap.timeline({ paused: true, defaults: { ease: "power1.inOut" } });
-        for (const id of MORPH_ORDER.slice(1)) {
-          tl.to(shape, { morphSVG: BISCUIT_SHAPES[id], duration: 0.5 }, `+=${hold}`);
-        }
+        show(0);
+        // A lead-in, so the first biscuit in the schedule is actually on
+        // screen for a moment. Without it the timeline steps off the
+        // Digestive while the sticky figure is still sliding into place,
+        // and row one is highlighted only while nobody can see the figure.
+        tl.to({}, { duration: 1.1 });
+        MORPH_ORDER.slice(1).forEach((id, k) => {
+          const i = k + 1;
+          const { body, edge } = crumbOf(id);
+          const at = `+=${hold}`;
+          tl.to(shape, { morphSVG: BISCUIT_SHAPES[id], duration: 0.5 }, at);
+          tl.to(stop(0), { attr: { "stop-color": body }, duration: 0.5 }, "<");
+          tl.to(stop(1), { attr: { "stop-color": body }, duration: 0.5 }, "<");
+          tl.to(stop(2), { attr: { "stop-color": edge }, duration: 0.5 }, "<");
+          // The markings cross under the morph rather than through it: a
+          // Bourbon's lettering has no business being visible on an Oreo.
+          tl.to(mark(i - 1), { opacity: 0, duration: 0.18 }, "<");
+          tl.to(mark(i), { opacity: 1, duration: 0.22 }, "<+=0.28");
+          tl.call(() => read(i), undefined, "<");
+        });
+        // Into the cup, and no biscuit's markings survive that.
         tl.to(shape, { morphSVG: CUP_SHAPE, duration: 0.9 }, `+=${hold}`);
+        tl.to(mark(MORPH_ORDER.length - 1), { opacity: 0, duration: 0.3 }, "<");
         return tl;
       };
 
@@ -55,7 +107,11 @@ export function Morph() {
         const tl = build(0.35);
         const st = ScrollTrigger.create({
           trigger: root.current,
-          start: "top 60%",
+          // 'top 35%', not 'top 60%': at 60% the first two steps of the
+          // catalogue fired while the sticky figure was still sliding up
+          // into place, so the Parle-G and the Hobnob went past before the
+          // figure had settled anywhere a reader could look at it.
+          start: "top 35%",
           end: "bottom 85%",
           scrub: 1,
           animation: tl,
@@ -113,9 +169,9 @@ export function Morph() {
             >
               <defs>
                 <radialGradient id="morph-crumb" cx="38%" cy="32%" r="78%">
-                  <stop offset="0%" stopColor="var(--art-crumb)" />
-                  <stop offset="58%" stopColor="var(--art-crumb-dark)" />
-                  <stop offset="100%" stopColor="var(--art-crumb-dark)" />
+                  <stop data-stop="0" offset="0%" stopColor="#c89a5e" />
+                  <stop data-stop="1" offset="58%" stopColor="#c89a5e" />
+                  <stop data-stop="2" offset="100%" stopColor="#a97c45" />
                 </radialGradient>
               </defs>
               <path
@@ -126,16 +182,14 @@ export function Morph() {
                 strokeWidth="2.5"
                 strokeLinejoin="round"
               />
-              {/* Docker holes, so it reads as a biscuit and not a disc. Kept
-                  well inside r=34 of centre: the smallest silhouette in the
-                  set is the Rich Tea at r=52, so they never spill mid-morph. */}
-              <g fill="var(--art-ink)" opacity="0.34">
-                {[
-                  [86, 78], [118, 86], [78, 110], [112, 118], [96, 100], [126, 68],
-                ].map(([cx, cy]) => (
-                  <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="4" />
-                ))}
-              </g>
+              {/* Each biscuit's own markings, stacked and crossfaded. Three
+                  of the ten carry no docker holes at all, which is most of
+                  why they used to look alike. */}
+              {MORPH_ORDER.map((id, i) => (
+                <g key={id} data-mark={i} opacity={i === 0 ? 1 : 0}>
+                  {MARKS[id]}
+                </g>
+              ))}
             </svg>
           </div>
           <p className="fig mt-3">Fig. 2 — the catalogue, morphing to the vessel</p>
@@ -147,7 +201,8 @@ export function Morph() {
           {BISCUITS.map((b, i) => (
             <li
               key={b.id}
-              className="rule-dotted grid grid-cols-[1.75rem_1fr_auto] items-baseline gap-x-3 py-2.5"
+              data-row={b.id}
+              className="rule-dotted grid grid-cols-[1.75rem_1fr_auto] items-baseline gap-x-3 py-2.5 transition-opacity duration-300 data-reading:opacity-100 [&:not([data-reading])]:opacity-55"
             >
               <span className="fig">{String(i + 1).padStart(2, "0")}</span>
               <span>
