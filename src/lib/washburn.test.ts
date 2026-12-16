@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  BISCUITS, assessDunk, biscuitById, criticalSoakMm, safeDunkSeconds, waterProps, wickedMm,
+  BISCUITS, IMMERSION_MM, assessDunk, biscuitById, criticalSoakMm, safeDunkSeconds,
+  waterProps, wickedMm,
 } from "./washburn";
 
 const digestive = biscuitById("digestive")!;
@@ -60,48 +61,48 @@ describe("structural limit", () => {
   });
 });
 
-describe("doctrine", () => {
+describe("immersion depth", () => {
   it("Fisher's shallow entry outlasts the vertical plunge for every biscuit", () => {
     for (const b of BISCUITS) {
-      expect(safeDunkSeconds(b, 80, "fisher")).toBeGreaterThan(safeDunkSeconds(b, 80, "plunge"));
+      expect(safeDunkSeconds(b, 80, IMMERSION_MM.fisher)).toBeGreaterThan(safeDunkSeconds(b, 80, IMMERSION_MM.plunge));
     }
   });
 
   it("gives Fisher a large, not marginal, advantage on a digestive", () => {
-    const ratio = safeDunkSeconds(digestive, 80, "fisher") / safeDunkSeconds(digestive, 80, "plunge");
+    const ratio = safeDunkSeconds(digestive, 80, IMMERSION_MM.fisher) / safeDunkSeconds(digestive, 80, IMMERSION_MM.plunge);
     expect(ratio).toBeGreaterThan(3);
   });
 });
 
 describe("coating", () => {
   it("lets a chocolate digestive outlast a plain one", () => {
-    expect(safeDunkSeconds(chocDigestive, 80, "fisher"))
-      .toBeGreaterThan(safeDunkSeconds(digestive, 80, "fisher"));
+    expect(safeDunkSeconds(chocDigestive, 80, IMMERSION_MM.fisher))
+      .toBeGreaterThan(safeDunkSeconds(digestive, 80, IMMERSION_MM.fisher));
   });
 });
 
 describe("assessDunk", () => {
   it("agrees with safeDunkSeconds either side of the boundary", () => {
-    const safe = safeDunkSeconds(digestive, 80, "fisher");
-    expect(assessDunk(digestive, 80, "fisher", safe * 0.9).survived).toBe(true);
-    expect(assessDunk(digestive, 80, "fisher", safe * 1.1).survived).toBe(false);
+    const safe = safeDunkSeconds(digestive, 80, IMMERSION_MM.fisher);
+    expect(assessDunk(digestive, 80, IMMERSION_MM.fisher, safe * 0.9).survived).toBe(true);
+    expect(assessDunk(digestive, 80, IMMERSION_MM.fisher, safe * 1.1).survived).toBe(false);
   });
 
   it("reports integrity crossing 1.0 exactly at failure", () => {
-    const safe = safeDunkSeconds(digestive, 80, "fisher");
-    expect(assessDunk(digestive, 80, "fisher", safe).integrity).toBeCloseTo(1, 6);
+    const safe = safeDunkSeconds(digestive, 80, IMMERSION_MM.fisher);
+    expect(assessDunk(digestive, 80, IMMERSION_MM.fisher, safe).integrity).toBeCloseTo(1, 6);
   });
 
   it("loses a Rich Tea sooner than a Bourbon under identical conditions", () => {
-    expect(safeDunkSeconds(richTea, 85, "plunge"))
-      .toBeLessThan(safeDunkSeconds(bourbon, 85, "plunge"));
+    expect(safeDunkSeconds(richTea, 85, IMMERSION_MM.plunge))
+      .toBeLessThan(safeDunkSeconds(bourbon, 85, IMMERSION_MM.plunge));
   });
 });
 
 describe("the catalogue is dunkable", () => {
   it("gives every biscuit a survivable Fisher dunk, and none an eternal one", () => {
     for (const b of BISCUITS) {
-      const s = safeDunkSeconds(b, 80, "fisher");
+      const s = safeDunkSeconds(b, 80, IMMERSION_MM.fisher);
       expect(s, `${b.name} should be dunkable`).toBeGreaterThan(0.5);
       expect(s, `${b.name} should not be invincible`).toBeLessThan(120);
     }

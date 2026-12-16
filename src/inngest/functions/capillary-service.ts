@@ -40,13 +40,13 @@ export const capillaryService = inngest.createFunction(
           dunkId: z.string(),
           biscuitId: z.string(),
           teaTempC: z.number(),
-          doctrine: z.enum(["fisher", "plunge"]),
+          immersionMm: z.number(),
         })
       ),
     ],
   },
   async ({ event, step, attempt }) => {
-    const { biscuitId, teaTempC, doctrine } = event.data;
+    const { biscuitId, teaTempC, immersionMm } = event.data;
 
     const biscuit = biscuitById(biscuitId);
     if (!biscuit) {
@@ -68,7 +68,7 @@ export const capillaryService = inngest.createFunction(
         /** Soaked overhang the biscuit can carry before it snaps, mm. */
         criticalMm: criticalSoakMm(biscuit),
         /** Soaked overhang the instant it touches the tea, mm. */
-        initialSoakMm: soakedMm(biscuit, teaTempC, 0, doctrine as Doctrine),
+        initialSoakMm: soakedMm(biscuit, teaTempC, 0, immersionMm),
         attemptsTaken: attempt + 1,
       };
     });

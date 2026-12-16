@@ -113,6 +113,27 @@ export function biscuitById(id: string): Biscuit | undefined {
  */
 export const IMMERSION_MM: Record<Doctrine, number> = { fisher: 8, plunge: 22 };
 
+/**
+ * How deep the dunker is allowed to aim, in mm.
+ *
+ * The swinging hand maps its arc onto this range, so the shallowest tap is
+ * still a real dunk and the deepest is still a biscuit rather than a spoon.
+ */
+export const DEPTH_MIN_MM = 4;
+export const DEPTH_MAX_MM = 26;
+
+/**
+ * How much deeper the hand goes when Day 12 draws the `slip` variant.
+ *
+ * This is the experiment's whole variable: you aim, and the Apparatus either
+ * holds your depth or does not. 2.4x turns a cautious 8mm into a reckless
+ * 19mm, which is the difference between the two historical doctrines.
+ */
+export const SLIP_FACTOR = 2.4;
+
+export const clampDepthMm = (mm: number) =>
+  Math.min(DEPTH_MAX_MM, Math.max(DEPTH_MIN_MM, mm));
+
 export const DOCTRINE_LABEL: Record<Doctrine, string> = {
   fisher: "Fisher (edge grip, shallow entry)",
   plunge: "Vertical plunge (reckless)",
@@ -132,8 +153,13 @@ export function wickedMm(biscuit: Biscuit, tempC: number, seconds: number): numb
 }
 
 /** Total soaked overhang after a dunk of this duration, in mm. */
-export function soakedMm(biscuit: Biscuit, tempC: number, seconds: number, doctrine: Doctrine): number {
-  return IMMERSION_MM[doctrine] + wickedMm(biscuit, tempC, seconds);
+export function soakedMm(
+  biscuit: Biscuit,
+  tempC: number,
+  seconds: number,
+  immersionMm: number
+): number {
+  return immersionMm + wickedMm(biscuit, tempC, seconds);
 }
 
 /**
@@ -148,11 +174,11 @@ export function criticalSoakMm(biscuit: Biscuit): number {
 
 /**
  * The longest survivable dunk, in seconds. Zero means the biscuit cannot
- * survive even touching the tea at this depth: the doctrine alone has
+ * survive even touching the tea at this depth: the immersion alone has
  * already exceeded what the biscuit can carry.
  */
-export function safeDunkSeconds(biscuit: Biscuit, tempC: number, doctrine: Doctrine): number {
-  const headroomMm = criticalSoakMm(biscuit) - IMMERSION_MM[doctrine];
+export function safeDunkSeconds(biscuit: Biscuit, tempC: number, immersionMm: number): number {
+  const headroomMm = criticalSoakMm(biscuit) - immersionMm;
   if (headroomMm <= 0) return 0;
   const headroomM = headroomMm / 1000;
   return (headroomM * headroomM) / washburnCoefficient(biscuit, tempC);
@@ -171,16 +197,16 @@ export type DunkOutcome = {
 export function assessDunk(
   biscuit: Biscuit,
   tempC: number,
-  doctrine: Doctrine,
+  immersionMm: number,
   seconds: number
 ): DunkOutcome {
-  const soaked = soakedMm(biscuit, tempC, seconds, doctrine);
+  const soaked = soakedMm(biscuit, tempC, seconds, immersionMm);
   const critical = criticalSoakMm(biscuit);
   return {
     survived: soaked < critical,
     soakedMm: soaked,
     criticalMm: critical,
-    safeSeconds: safeDunkSeconds(biscuit, tempC, doctrine),
+    safeSeconds: safeDunkSeconds(biscuit, tempC, immersionMm),
     integrity: soaked / critical,
   };
 }

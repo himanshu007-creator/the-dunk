@@ -45,7 +45,7 @@ src(8, "debounce", ["debounce: {"], "stop fiddling with the angle");
 src(9, "fan-out", ["step.sendEvent(", "ASSAY_PROPERTIES.map("], "twelve properties, twelve runs");
 src(10, "priority", ["priority: {"], "the tea is going cold");
 src(11, "batchEvents", ["batchEvents: {"], "twelve writes become three");
-src(12, "group.experiment + scoring", ["group.experiment(", "experiment.weighted(", "inngest.score.experiment("], "Fisher against the plunge, scored by a stranger");
+src(12, "group.experiment + scoring", ["group.experiment(", "experiment.weighted(", "inngest.score.experiment("], "a steady hand against a slip, scored by a stranger");
 
 async function verifySyncedConfig() {
   const res = await fetch(`${DEV_SERVER}/v0/gql`, {

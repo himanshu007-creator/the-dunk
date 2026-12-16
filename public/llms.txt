@@ -1,0 +1,71 @@
+# THE DUNK
+
+> Dunking a biscuit in tea, over-engineered through all twelve Inngest durable
+> workflow primitives. Immersion times are derived from the Washburn equation
+> for capillary flow in porous media, after Len Fisher's Ig Nobel-winning work
+> on biscuit dunking. A stranger rules on whether the biscuit survived, and the
+> physics decides whether the stranger was right.
+
+Built for Inngest's "12 Days of [weird] Workflows" build-a-thon. Free to use,
+no account needed. TypeScript throughout: Next.js on the front, a Hono worker
+running the Inngest functions, Postgres for the ledger.
+
+## How a dunk works
+
+1. You set the tea temperature. The Apparatus assigns you a biscuit; you do not
+   choose it.
+2. You hold a button. How long you hold it is how long the biscuit is in the
+   tea, from 0.5 to 12 seconds.
+3. A doctrine is drawn for you at random — Fisher's shallow edge grip, or a
+   flat plunge. This decides most of the outcome and you cannot pick it.
+4. Twelve properties of the biscuit are assayed in parallel and committed to a
+   ledger in batches.
+5. A stranger is shown the findings and rules "it held" or "it broke". They are
+   not shown the physics.
+6. The physics settles it. When the stranger disagreed with the measurement,
+   the result says so, in public.
+
+## Key facts
+
+- A wider biscuit is no safer than a narrow one. Width cancels out of the
+  cantilever failure criterion entirely, appearing in both the bending load and
+  the section modulus. Thickness is the only geometric property that protects a
+  biscuit.
+- Hotter tea is more dangerous. Water's dynamic viscosity falls from about
+  1.00 mPa·s at 20 °C to roughly 0.28 mPa·s at 100 °C, and viscosity is in the
+  denominator of the Washburn equation.
+- Capillary rise goes as the square root of time, so the first second of a dunk
+  does far more damage than the fifth.
+- Derived survival times at 80 °C, Fisher grip versus flat plunge: Digestive
+  5.2 s / 0.8 s · Chocolate Digestive 24.8 s / 7.2 s · Rich Tea 3.0 s / 0.0 s ·
+  Hobnob 5.6 s / 1.8 s · Parle-G 4.6 s / 0.2 s · Marie 1.8 s / 0.0 s · Bourbon
+  14.2 s / 4.8 s · Biscoff 11.1 s / 2.5 s · Oreo 16.2 s / 4.4 s · Graham Cracker
+  2.8 s / 0.2 s.
+- No published source states an optimal dunk time in seconds. Figures of that
+  kind are widely attributed to Len Fisher, but the attribution does not hold
+  up. Every time on this site is computed, not quoted. Pore diameters and wet
+  flexural strengths are plausible estimates, not laboratory measurements.
+
+## Sources
+
+- Washburn, E. W. "The Dynamics of Capillary Flow." Physical Review 17, 273 (1921).
+- Fisher, L. "Physics takes the biscuit." Nature 397, 469 (1999).
+  https://www.nature.com/articles/17203
+- 1999 Ig Nobel Prize in Physics, awarded to Len Fisher for the physics of
+  biscuit dunking.
+
+## Pages
+
+- [The cup](https://the-dunk.vercel.app/): the apparatus itself, in five acts.
+- [The physics](https://the-dunk.vercel.app/physics): the full derivation, the
+  per-biscuit table, and a plain statement of what is derived versus estimated.
+- [The review bench](https://the-dunk.vercel.app/witness): rule on a stranger's
+  biscuit from the assay findings alone.
+
+## The twelve primitives
+
+step.run · NonRetriableError · step.invoke · step.waitForEvent · cancelOn with
+step.sleepUntil · concurrency · throttle · debounce · fan-out · priority ·
+batchEvents · experiments with scoring.
+
+Source: https://github.com/himanshu007-creator/the-dunk

@@ -1,52 +1,181 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
+import { DESCRIPTION, FAQ, KEYWORDS, SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
+
+const display = Instrument_Serif({
+  subsets: ["latin"],
+  weight: "400",
+  variable: "--font-instrument-serif",
+  display: "swap",
+});
+
+const mono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  variable: "--font-plex-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "THE DUNK — one biscuit, twelve primitives, no second chances",
-  description:
-    "Dunking a biscuit in tea, over-engineered through all twelve Inngest primitives and Len Fisher's Ig Nobel-winning dunk physics.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: `${SITE_NAME} — ${TAGLINE}`,
+    template: `%s · ${SITE_NAME}`,
+  },
+  description: DESCRIPTION,
+  keywords: KEYWORDS,
+  applicationName: SITE_NAME,
+  authors: [{ name: "Himanshu" }],
+  creator: "Himanshu",
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: SITE_NAME,
+    title: `${SITE_NAME} — ${TAGLINE}`,
+    description: DESCRIPTION,
+    url: SITE_URL,
+    locale: "en_GB",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${SITE_NAME} — ${TAGLINE}`,
+    description: DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
+  },
+  category: "science",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0a0806",
+  colorScheme: "dark",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+/**
+ * Structured data. WebSite and SoftwareApplication describe the thing; FAQPage
+ * carries answers an engine can lift directly. The same questions appear as
+ * prose on /physics, because a schema blob alone is weak evidence.
+ */
+const jsonLd = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: SITE_NAME,
+      description: DESCRIPTION,
+      inLanguage: "en-GB",
+    },
+    {
+      "@type": "SoftwareApplication",
+      "@id": `${SITE_URL}/#app`,
+      name: SITE_NAME,
+      url: SITE_URL,
+      applicationCategory: "EntertainmentApplication",
+      operatingSystem: "Any",
+      description: DESCRIPTION,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      citation: {
+        "@type": "ScholarlyArticle",
+        name: "Physics takes the biscuit",
+        author: { "@type": "Person", name: "Len Fisher" },
+        isPartOf: { "@type": "Periodical", name: "Nature" },
+        url: "https://www.nature.com/articles/17203",
+      },
+    },
+    {
+      "@type": "FAQPage",
+      "@id": `${SITE_URL}/#faq`,
+      mainEntity: FAQ.map(({ q, a }) => ({
+        "@type": "Question",
+        name: q,
+        acceptedAnswer: { "@type": "Answer", text: a },
+      })),
+    },
+  ],
 };
 
 const NAV = [
-  ["/", "the cup"],
   ["/witness", "review bench"],
+  ["/physics", "the physics"],
 ] as const;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en">
-      <body className="min-h-dvh">
-        <header className="hr sticky top-0 z-20 border-b bg-void/85 backdrop-blur">
-          <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-3">
-            <Link href="/" className="text-sm tracking-[0.28em] text-tea">
-              THE DUNK
+    <html lang="en-GB" className={`${display.variable} ${mono.variable}`}>
+      <body className="min-h-dvh antialiased">
+        <script
+          type="application/ld+json"
+          // eslint-disable-next-line react/no-danger -- our own object, serialised here.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        />
+
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:border focus:border-edge focus:bg-panel focus:px-4 focus:py-2 focus:text-sm"
+        >
+          Skip to content
+        </a>
+
+        <header className="fixed inset-x-0 top-0 z-40 border-b border-line bg-void/80 backdrop-blur-md">
+          <div
+            className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3"
+            style={{ paddingLeft: "max(1.25rem, env(safe-area-inset-left))", paddingRight: "max(1.25rem, env(safe-area-inset-right))" }}
+          >
+            <Link href="/" className="display text-lg tracking-tight text-tea">
+              The Dunk
             </Link>
-            <nav className="flex gap-4 text-xs text-muted">
+
+            <nav className="flex items-center gap-3 text-xs sm:gap-5">
               {NAV.map(([href, label]) => (
-                <Link key={href} href={href} className="hover:text-ink">
+                <Link key={href} href={href} className="underline-draw hidden text-muted hover:text-ink sm:inline">
                   {label}
                 </Link>
               ))}
+              {/* The act is always one click away, from any page. */}
+              <Link
+                href="/play"
+                className="border border-edge px-3 py-1.5 text-tea transition-colors hover:border-tea hover:bg-tea/10"
+              >
+                dunk one
+              </Link>
             </nav>
           </div>
         </header>
-        {children}
-        <footer className="hr mx-auto mt-20 max-w-5xl border-t px-5 py-8 text-xs text-muted">
-          <p>
-            Immersion times derive from the Washburn equation for capillary flow in porous
-            media, after Len Fisher&apos;s 1999 Ig Nobel Prize in Physics for the dunking of
-            biscuits. The machine is allowed to be absurd. It is not allowed to be wrong.
-          </p>
-          <p className="mt-3">
-            Built for Inngest&apos;s 12 Days of [weird] Workflows ·{" "}
-            <a
-              className="text-tea hover:underline"
-              href="https://github.com/himanshu007-creator/the-dunk"
-            >
-              source
-            </a>
-          </p>
+
+        <div id="main">{children}</div>
+
+        <footer className="border-t border-line px-5 py-10 text-xs text-muted">
+          <div className="mx-auto max-w-3xl space-y-3">
+            <p>
+              Immersion times derive from the Washburn equation for capillary flow in
+              porous media, after Len Fisher&apos;s 1999 Ig Nobel Prize in Physics for
+              the dunking of biscuits. The machine is allowed to be absurd. It is not
+              allowed to be wrong.
+            </p>
+            <p>
+              Built for Inngest&apos;s 12 Days of [weird] Workflows ·{" "}
+              <a
+                className="underline-draw text-tea"
+                href="https://github.com/himanshu007-creator/the-dunk"
+              >
+                source
+              </a>{" "}
+              ·{" "}
+              <Link className="underline-draw text-tea" href="/physics">
+                the physics, in full
+              </Link>
+            </p>
+          </div>
         </footer>
       </body>
     </html>

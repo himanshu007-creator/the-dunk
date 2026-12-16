@@ -38,7 +38,12 @@ export const dunkRequested = eventType("dunk/requested", {
     teaTempC: z.number().min(-273).max(1000),
     /** How long the dunker intends to hold it under. Their call, their biscuit. */
     requestedSeconds: z.number().min(0.5).max(12),
+    /** How deep they stopped the swinging hand, in mm. Day 12 may overrule it. */
+    requestedDepthMm: z.number().min(4).max(26),
     dunkerName: z.string().max(40).optional(),
+    /** The cup they made, carried so the certificate can show it. */
+    cupColor: z.string().max(9).optional(),
+    cupText: z.string().max(18).optional(),
   }),
 });
 
@@ -60,6 +65,7 @@ export const assayRequested = eventType("dunk/assay.requested", {
     biscuitId: z.string(),
     teaTempC: z.number(),
     doctrine,
+    immersionMm: z.number(),
   }),
 });
 
@@ -97,7 +103,7 @@ export const previewRequested = eventType("dunk/preview.requested", {
     dunkerId: z.string(),
     biscuitId: z.string(),
     teaTempC: z.number(),
-    doctrine,
+    immersionMm: z.number(),
     seconds: z.number(),
   }),
 });

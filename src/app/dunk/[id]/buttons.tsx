@@ -10,16 +10,16 @@ export function Interventions({ dunkId }: { dunkId: string }) {
       <button
         disabled={pending}
         onClick={() => start(async () => void (await abortDunk(dunkId)))}
-        className="border border-line px-3 py-2 text-xs text-muted hover:border-lost hover:text-lost disabled:opacity-40"
+        className="border border-edge px-3 py-2 text-xs text-muted transition-colors hover:border-lost hover:text-lost disabled:opacity-40"
       >
-        I lost my nerve (cancelOn)
+        I've lost my nerve
       </button>
       <button
         disabled={pending}
         onClick={() => start(async () => void (await chillTea(dunkId)))}
-        className="border border-line px-3 py-2 text-xs text-muted hover:border-steam hover:text-steam disabled:opacity-40"
+        className="border border-edge px-3 py-2 text-xs text-muted transition-colors hover:border-steam hover:text-steam disabled:opacity-40"
       >
-        The tea went cold (cancelOn)
+        The tea went cold
       </button>
     </div>
   );

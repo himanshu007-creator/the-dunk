@@ -1,18 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Lottie } from "lottie-react";
-import { AnimatePresence, motion } from "motion/react";
+import { useRef, useState } from "react";
+import { MOTION, gsap, useGSAP } from "@/lib/gsap";
+import { Teacup } from "@/components/teacup";
+import { DEFAULT_CUP } from "@/components/teacup";
+import { buildCertificate, downloadCertificate } from "@/lib/certificate";
+import { biscuitById } from "@/lib/washburn";
 
 /**
  * The reveal.
  *
  * Two claims arrive about the same biscuit: a stranger's ruling, and the
- * Apparatus's own prediction. They are allowed to disagree, and when they do
- * the physics stands — so the stranger is told, publicly, that they were wrong.
+ * Apparatus's own measurement. They are allowed to disagree, and when they do
+ * the physics stands — so the stranger is told, in public, that they were
+ * wrong.
  *
- * Staged on timers rather than CSS delays because the order is the joke: the
- * ruling first, the physics second, the resolution last.
+ * One timeline, because the order is the joke: drumroll, then the ruling,
+ * then the physics, then the resolution. Nothing here is load-bearing on
+ * motion, so reduced motion collapses it to an instant with everything
+ * legible.
  */
 
 type Props = {
@@ -20,195 +26,202 @@ type Props = {
   verdict: "survived" | "lost" | "unobserved";
   /** What the physics says, which is what actually happened. */
   predictedSurvival: boolean;
+  biscuitId: string;
+  tempC: number;
+  seconds: number | null;
+  depthMm: number | null;
   soakedMm: number;
   criticalMm: number;
   doctrine: string;
   witnessedBy: string | null;
   narration: string | null;
+  cupColor: string | null;
+  cupText: string | null;
 };
-
-const BEATS = [0, 1700, 3100, 4500];
 
 export function Reveal({
   verdict,
   predictedSurvival,
+  biscuitId,
+  tempC,
+  seconds,
+  depthMm,
   soakedMm,
   criticalMm,
   doctrine,
   witnessedBy,
   narration,
+  cupColor,
+  cupText,
 }: Props) {
-  const [stage, setStage] = useState(0);
+  const root = useRef<HTMLDivElement>(null);
+  const cupSvg = useRef<SVGSVGElement>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const timers = BEATS.slice(1).map((ms, i) =>
-      setTimeout(() => setStage(i + 1), ms)
-    );
-    return () => timers.forEach(clearTimeout);
-  }, []);
-
+  const biscuit = biscuitById(biscuitId);
   const reviewerSaidHeld = verdict === "survived";
-  const reviewerWasWrong =
-    verdict !== "unobserved" && reviewerSaidHeld !== predictedSurvival;
+  const reviewerWasWrong = verdict !== "unobserved" && reviewerSaidHeld !== predictedSurvival;
+
+  useGSAP(
+    () => {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const tl = gsap.timeline({ defaults: { ease: MOTION.arrive } });
+
+      if (reduced) {
+        tl.set("[data-beat]", { opacity: 1, filter: "blur(0px)", y: 0 });
+        tl.set("[data-drum]", { opacity: 0 });
+        return;
+      }
+
+      tl.to("[data-drum] span", {
+        opacity: 0.25,
+        duration: 0.4,
+        stagger: { each: 0.14, repeat: 7, yoyo: true },
+      })
+        .to("[data-beat='ruling']", { opacity: 1, filter: "blur(0px)", duration: 0.5 }, 1.5)
+        .to("[data-beat='physics']", { opacity: 1, filter: "blur(0px)", duration: 0.5 }, 2.9)
+        .to("[data-drum]", { opacity: 0, duration: 0.3 }, 4.1)
+        .fromTo(
+          "[data-beat='resolution']",
+          { opacity: 0, y: 22 },
+          { opacity: 1, y: 0, duration: 0.7, ease: "back.out(1.3)" },
+          4.2
+        )
+        .fromTo("[data-verdict-line]", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 5.0);
+    },
+    { scope: root }
+  );
+
+  const save = async () => {
+    if (!cupSvg.current) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const url = await buildCertificate({
+        svg: cupSvg.current,
+        biscuitName: biscuit?.name ?? biscuitId,
+        tempC,
+        seconds,
+        depthMm,
+        survived: predictedSurvival,
+        soakedMm,
+        criticalMm,
+        reviewerWasWrong,
+      });
+      downloadCertificate(url, `the-dunk-${biscuitId}-${predictedSurvival ? "held" : "broke"}.jpg`);
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "The certificate would not print.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   return (
-    <div className="mt-8">
-      {/* Beat 0 — the drumroll. */}
-      <div className="flex items-center gap-3">
-        <p className="label">
-          {verdict === "unobserved" ? "nobody ever looked" : "a stranger has ruled"}
+    <div className="mt-6" ref={root}>
+      {/* The cup as they made it, with the biscuit as it ended up. */}
+      <div
+        data-beat="resolution"
+        className="flex flex-col items-center opacity-0"
+      >
+        <Teacup
+          svgRef={cupSvg}
+          biscuit={biscuit ?? null}
+          tempC={tempC}
+          phase="locked"
+          soak={Math.min(1, soakedMm / criticalMm)}
+          broken={!predictedSurvival}
+          cupColor={cupColor ?? DEFAULT_CUP}
+          {...(cupText ? { cupText } : {})}
+          className="w-full max-w-[300px]"
+        />
+
+        <h2
+          className={`display mt-2 text-center text-act ${
+            predictedSurvival ? "text-survived" : "text-lost"
+          }`}
+        >
+          {predictedSurvival ? "It held." : "It broke."}
+        </h2>
+
+        <p data-verdict-line className="mt-3 max-w-md text-center text-sm opacity-0">
+          {reviewerWasWrong ? (
+            <span className="text-tea">
+              And {witnessedBy ?? "a stranger"} said it{" "}
+              {reviewerSaidHeld ? "held" : "broke"}. They were wrong.
+            </span>
+          ) : verdict === "unobserved" ? (
+            <span className="text-muted">
+              Nobody ever looked. The biscuit stayed in superposition for
+              forty-eight hours and the Apparatus settled it alone.
+            </span>
+          ) : (
+            <span className="text-muted">
+              {witnessedBy ?? "A stranger"} called it correctly. This is rarer
+              than it sounds.
+            </span>
+          )}
         </p>
-        {stage < 3 ? (
-          <span className="flex gap-1">
-            {[0, 1, 2].map((i) => (
-              <motion.span
-                key={i}
-                className="block h-1 w-1 rounded-full bg-tea"
-                animate={{ opacity: [0.2, 1, 0.2] }}
-                transition={{ duration: 0.7, delay: i * 0.18, repeat: Infinity }}
-              />
-            ))}
-          </span>
+
+        {narration ? (
+          <blockquote className="display mt-6 max-w-md text-center text-lede italic text-ink">
+            &ldquo;{narration}&rdquo;
+          </blockquote>
         ) : null}
+
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving}
+          className="mt-7 border border-tea bg-tea/10 px-6 py-3 text-xs tracking-[0.2em] text-tea transition-colors hover:bg-tea/20 disabled:opacity-40"
+        >
+          {saving ? "PRINTING…" : "DOWNLOAD YOUR CERTIFICATE"}
+        </button>
+        {saveError ? <p className="mt-2 text-xs text-lost">{saveError}</p> : null}
       </div>
 
-      <div className="mt-4 grid gap-px bg-line md:grid-cols-2">
-        {/* Beat 1 — the ruling. */}
-        <Card show={stage >= 1} label={witnessedBy ? `${witnessedBy} ruled` : "the reviewer ruled"}>
-          <span className={reviewerSaidHeld ? "text-survived" : "text-lost"}>
-            {verdict === "unobserved"
-              ? "NO RULING"
-              : reviewerSaidHeld
-                ? "IT HELD"
-                : "IT BROKE"}
-          </span>
-        </Card>
-
-        {/* Beat 2 — the physics, numbers finally shown. */}
-        <Card show={stage >= 2} label="the apparatus measured">
-          <span className={predictedSurvival ? "text-survived" : "text-lost"}>
-            {predictedSurvival ? "IT HELD" : "IT BROKE"}
-          </span>
-          <span className="mt-2 block text-xs text-muted">
-            {soakedMm.toFixed(1)} mm soaked against a {criticalMm.toFixed(1)} mm limit ·{" "}
-            {doctrine}
-          </span>
-        </Card>
+      {/* The two claims, side by side, for anyone who wants the detail. */}
+      <div className="mt-10 flex items-center gap-3">
+        <p className="label">
+          {verdict === "unobserved" ? "nobody ever looked" : "how it was decided"}
+        </p>
+        <span data-drum className="flex gap-1.5">
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="block h-1 w-1 rounded-full bg-tea" />
+          ))}
+        </span>
       </div>
 
-      {/* Beat 3 — the resolution. */}
-      <AnimatePresence>
-        {stage >= 3 ? (
-          <motion.div
-            initial={{ opacity: 0, y: 14 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ type: "spring", stiffness: 140, damping: 18 }}
-            className="panel mt-px flex flex-col items-center p-6 text-center"
+      <div className="mt-3 grid gap-px bg-line md:grid-cols-2">
+        <div className="bg-void p-5">
+          <p className="label">{witnessedBy ? `${witnessedBy} said` : "the stranger said"}</p>
+          <p
+            data-beat="ruling"
+            className={`display mt-2 text-3xl opacity-0 blur-md ${
+              reviewerSaidHeld ? "text-survived" : "text-lost"
+            }`}
           >
-            <Figure survived={predictedSurvival} />
+            {verdict === "unobserved" ? "No ruling" : reviewerSaidHeld ? "It held" : "It broke"}
+          </p>
+        </div>
 
-            <h2
-              className={`mt-2 text-xl tracking-[0.18em] ${
+        <div className="bg-void p-5">
+          <p className="label">the apparatus measured</p>
+          <div data-beat="physics" className="opacity-0 blur-md">
+            <p
+              className={`display mt-2 text-3xl ${
                 predictedSurvival ? "text-survived" : "text-lost"
               }`}
             >
-              {predictedSurvival ? "STRUCTURAL INTEGRITY MAINTAINED" : "LOST AT SEA"}
-            </h2>
-
-            {reviewerWasWrong ? (
-              <motion.p
-                className="mt-3 text-sm text-tea"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ delay: 0.5 }}
-              >
-                THE REVIEWER WAS WRONG. {witnessedBy ?? "A stranger"} said it{" "}
-                {reviewerSaidHeld ? "held" : "broke"}. It did not.
-              </motion.p>
-            ) : verdict === "unobserved" ? (
-              <p className="mt-3 text-sm text-muted">
-                No stranger ever looked. The biscuit remained in superposition for
-                forty-eight hours, and the Apparatus settled it alone.
-              </p>
-            ) : (
-              <p className="mt-3 text-sm text-muted">
-                The stranger and the physics agree. This is rarer than it sounds.
-              </p>
-            )}
-
-            {narration ? (
-              <blockquote className="mt-5 max-w-md text-sm italic text-ink">
-                &ldquo;{narration}&rdquo;
-                <span className="label not-italic"> — the kettle</span>
-              </blockquote>
-            ) : null}
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
-    </div>
-  );
-}
-
-function Card({
-  show,
-  label,
-  children,
-}: {
-  show: boolean;
-  label: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="bg-void p-5">
-      <p className="label">{label}</p>
-      <motion.p
-        className="mt-2 text-lg tracking-[0.12em]"
-        initial={false}
-        animate={show ? { opacity: 1, filter: "blur(0px)" } : { opacity: 0, filter: "blur(8px)" }}
-        transition={{ duration: 0.45 }}
-      >
-        {show ? children : "— — —"}
-      </motion.p>
-    </div>
-  );
-}
-
-/**
- * The Lottie, fetched rather than passed a URL, so a missing file degrades to
- * the SVG below instead of rendering an error box. Generated with the Lottie
- * Creator MCP; see public/lottie/.
- */
-function Figure({ survived }: { survived: boolean }) {
-  const [data, setData] = useState<object | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    fetch(`/lottie/${survived ? "held" : "lost"}.json`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("absent"))))
-      .then((j) => live && setData(j))
-      .catch(() => live && setFailed(true));
-    return () => {
-      live = false;
-    };
-  }, [survived]);
-
-  if (data) {
-    return <Lottie src={data} autoplay loop={false} className="h-48 w-48" />;
-  }
-
-  // ponytail: fallback, not placeholder art. A cup with a biscuit in it, or
-  // one still above the rim, is enough to read at a glance.
-  return (
-    <div className="flex h-48 w-48 items-center justify-center">
-      <motion.span
-        className={`text-6xl ${failed ? "" : "opacity-0"}`}
-        initial={{ scale: 0.6, rotate: survived ? -12 : 12 }}
-        animate={{ scale: 1, rotate: 0 }}
-        transition={{ type: "spring", stiffness: 200, damping: 12 }}
-      >
-        {survived ? "🫖" : "🥣"}
-      </motion.span>
+              {predictedSurvival ? "It held" : "It broke"}
+            </p>
+            <p className="mt-2 text-xs text-muted">
+              {soakedMm.toFixed(1)} mm soaked against a {criticalMm.toFixed(1)} mm limit ·{" "}
+              {doctrine}
+            </p>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

@@ -23,13 +23,13 @@ export const assayPanel = inngest.createFunction(
     concurrency: [{ key: "event.data.property", limit: 4 }],
   },
   async ({ event, step }) => {
-    const { dunkId, property, biscuitId, teaTempC, doctrine } = event.data;
+    const { dunkId, property, biscuitId, teaTempC, doctrine, immersionMm } = event.data;
 
     const measurement = await step.run("examine", () => {
       const biscuit = biscuitById(biscuitId);
       if (!biscuit) return { value: 0, finding: "Specimen absent. Panel adjourned." };
 
-      const safe = safeDunkSeconds(biscuit, teaTempC, doctrine as Doctrine);
+      const safe = safeDunkSeconds(biscuit, teaTempC, immersionMm);
       const critical = criticalSoakMm(biscuit);
 
       // Each panellist measures the one quantity they care about, and reports
@@ -46,11 +46,11 @@ export const assayPanel = inngest.createFunction(
         case "tea-viscosity":
           return { value: teaTempC, finding: "Viscosity falls as the tea heats, so hot tea wicks faster and kills sooner. Counter-intuitive, well established." };
         case "grip-angle":
-          return { value: doctrine === "fisher" ? 14 : 90, finding: doctrine === "fisher" ? "Edge grip, 14 degrees. Per Fisher." : "Ninety degrees. Held like a cafetiere plunger. Noted without comment." };
+          return { value: immersionMm, finding: `Hand aimed ${immersionMm.toFixed(1)} mm below the surface. ${immersionMm < 12 ? "A shallow edge grip, per Fisher." : "Deep. Held like a cafetiere plunger, and noted without comment."}` };
         case "coating-seal":
           return { value: biscuit.coating?.poreFactor ?? 1, finding: `Pore factor ${(biscuit.coating?.poreFactor ?? 1).toFixed(2)}. A sealed face is worth more than a thick one.` };
         case "moisture-ingress":
-          return { value: safe, finding: `Predicted survivable immersion ${safe.toFixed(2)} s under the ${doctrine} doctrine.` };
+          return { value: safe, finding: `Predicted survivable immersion ${safe.toFixed(2)} s at ${immersionMm.toFixed(1)} mm.` };
         case "flexural-reserve":
           return { value: critical, finding: `Carries ${critical.toFixed(1)} mm of soaked overhang before the cantilever yields.` };
         case "aroma-release":

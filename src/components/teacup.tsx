@@ -1,20 +1,100 @@
 "use client";
 
-import { motion } from "motion/react";
-import type { Biscuit } from "@/lib/washburn";
+import { useRef } from "react";
+import { MOTION, gsap, useGSAP } from "@/lib/gsap";
+import { DEPTH_MAX_MM, DEPTH_MIN_MM, clampDepthMm, type Biscuit } from "@/lib/washburn";
 
 /**
- * One cup of tea, drawn rather than animated from a file.
+ * One glass of tea, a biscuit, and the hand that is about to ruin it.
  *
- * The steam has to read as a continuous hint of temperature — a shimmer at
- * 40 C, three fast plumes at 100 C — and a fixed Lottie cannot interpolate
- * against live state. Lottie earns its place in the verdict reveal instead,
- * where the animation is discrete and the same every time.
+ * Drawn rather than played from a file: the steam has to read as a continuous
+ * hint of temperature and the arm has to stop wherever the dunker taps, and no
+ * pre-rendered animation can interpolate against live state. Lottie earns its
+ * place in the verdict reveal instead, where the animation is discrete.
+ *
+ * The cup is glass on purpose. Depth is the whole mechanic, and behind
+ * porcelain the dunker cannot see any of it — the biscuit would simply vanish
+ * at the rim and reappear with a verdict. Glass chai tumblers are also the
+ * commonest dunking vessel on earth, so this costs nothing in honesty.
  */
 
+export const VIEWBOX = { w: 320, h: 340 };
+
+/* ------------------------------------------------------------------ */
+/* Arm geometry                                                        */
+/*                                                                     */
+/* The forearm pivots at the elbow, so the biscuit travels an arc and   */
+/* its height is a function of one rotation angle. The elbow sits well  */
+/* off the right edge of the frame, which matters: a short forearm      */
+/* pivoting from the corner sweeps the biscuit sideways out of the cup  */
+/* entirely, where a long one entering from the side keeps the arc      */
+/* near-vertical over the tea. At full depth the biscuit drifts 36px    */
+/* right, which is still comfortably inside the glass.                  */
+/* ------------------------------------------------------------------ */
+
+export const ELBOW = { x: 440, y: 70 };
+/** Distance from elbow to the biscuit's centre. Fixed: it is one forearm. */
+const ARM_R = 281.6;
+/** Bearing of elbow→biscuit at zero rotation, in degrees. */
+const ARM_A0 = 173.88;
+/** The surface of the tea, in user units. */
+export const TEA_Y = 158;
+/** The inside of the glass bottom. Depth cannot exceed this. */
+const TEA_FLOOR = 268;
+const BISCUIT_R = 26;
+/** How many user units one millimetre of immersion is worth. */
+const PX_PER_MM = 3;
+
+/** Where the guide line sits for a given depth. Exported so the swing can
+ *  move the line itself, frame by frame, without a React render. */
+export const guideYFor = (mm: number) => TEA_Y + clampDepthMm(mm) * PX_PER_MM;
+
+/**
+ * Where the aiming swing starts and ends.
+ *
+ * Both are clear of the tea: while aiming, the biscuit hovers. The swing's
+ * position maps linearly onto the depth it is *promising*, which is a
+ * different thing from where the arm ends up once the hand commits.
+ */
+export const SWING = { top: 9.78, bottom: -5.77 };
+
+const rad = (deg: number) => (deg * Math.PI) / 180;
+const deg = (r: number) => (r * 180) / Math.PI;
+
+/** Biscuit centre height for a given arm rotation. */
+const centreYAt = (rotation: number) =>
+  ELBOW.y + ARM_R * Math.sin(rad(ARM_A0 + rotation));
+
+/** The arm rotation that puts the biscuit's centre at this height. */
+function rotationForCentreY(y: number): number {
+  const s = Math.max(-1, Math.min(1, (y - ELBOW.y) / ARM_R));
+  // The hand is to the LEFT of the elbow, so cos is negative: take the
+  // second-quadrant branch of asin, not the principal one.
+  return 180 - deg(Math.asin(s)) - ARM_A0;
+}
+
+/**
+ * The depth the dunker is currently promising, from where the swing is.
+ *
+ * Linear across the swing rather than trigonometric, because the swing
+ * happens above the tea where there is no immersion to measure. High in the
+ * arc means a timid dunk, low means a committed one.
+ */
+export function depthAtRotation(rotation: number): number {
+  const t = (rotation - SWING.top) / (SWING.bottom - SWING.top);
+  return clampDepthMm(DEPTH_MIN_MM + t * (DEPTH_MAX_MM - DEPTH_MIN_MM));
+}
+
+/** The arm rotation that immerses the biscuit exactly this deep. */
+export function rotationForDepth(mm: number): number {
+  return rotationForCentreY(TEA_Y + clampDepthMm(mm) * PX_PER_MM - BISCUIT_R);
+}
+
+/** The arm rotation that holds the biscuit clear of the tea. */
+export const LIFTED_ROTATION = SWING.top;
+
 /** 0 at room temperature, 1 at boiling. Everything visual hangs off this. */
-export const heatOf = (tempC: number) =>
-  Math.max(0, Math.min(1, (tempC - 20) / 80));
+export const heatOf = (tempC: number) => Math.max(0, Math.min(1, (tempC - 20) / 80));
 
 /** Rectangular biscuits are rectangular. The rest are round. */
 const RECTANGULAR = new Set(["bourbon", "parle-g", "graham-cracker", "biscoff"]);
@@ -34,6 +114,36 @@ const CRUMB: Record<string, { body: string; edge: string; top?: string }> = {
 
 const crumbOf = (id: string) => CRUMB[id] ?? { body: "#c89a5e", edge: "#a97c45" };
 
+/**
+ * A literal stack, not `var(--font-mono)`.
+ *
+ * A CSS custom property in an SVG presentation attribute resolves only while
+ * the node is in a document that declares it — which is true on the page and
+ * false the moment `certificate.ts` serialises this SVG to rasterise it. One
+ * concrete stack renders identically in both places.
+ */
+const MONO = "'IBM Plex Mono', ui-monospace, Menlo, monospace";
+
+/** The default glass, and the palette offered to the dunker. */
+export const DEFAULT_CUP = "#f3ece0";
+
+/** Lighten or darken a hex colour, so one swatch yields a whole cup. */
+export function shade(hex: string, amount: number): string {
+  const h = hex.replace("#", "");
+  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
+  const mix = (c: number) =>
+    Math.round(amount >= 0 ? c + (255 - c) * amount : c * (1 + amount));
+  const r = mix((n >> 16) & 255);
+  const g = mix((n >> 8) & 255);
+  const b = mix(n & 255);
+  return `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+}
+
+/* The glass, as one shape, reused for the fill, the tint and the clip. */
+const GLASS = "M 74 150 L 102 266 Q 105 280 120 280 L 200 280 Q 215 280 218 266 L 246 150 Z";
+/* Its interior, inset by the wall thickness. */
+const GLASS_INNER = "M 82 155 L 108 262 Q 110 273 122 273 L 198 273 Q 210 273 212 262 L 238 155 Z";
+
 export type CupPhase = "ready" | "dunking" | "locked";
 
 export function Teacup({
@@ -42,193 +152,345 @@ export function Teacup({
   phase,
   /** 0 before entry, 1 when the biscuit has drunk its whole structural budget. */
   soak,
+  /** Show the forearm and the biscuit it is holding. */
+  showArm = false,
+  /** Depth guide line, drawn while the dunker is still aiming. */
+  guideMm,
+  /** Seconds under, rendered above the rim once the biscuit is in. */
+  timerSeconds,
+  /** The cup the dunker made. */
+  cupColor = DEFAULT_CUP,
+  cupText,
+  /** The biscuit has structurally failed and is in two pieces. */
+  broken = false,
   className,
+  svgRef,
 }: {
   biscuit: Biscuit | null;
   tempC: number;
   phase: CupPhase;
   soak: number;
+  showArm?: boolean;
+  guideMm?: number | null;
+  timerSeconds?: number | null;
+  cupColor?: string;
+  cupText?: string;
+  broken?: boolean;
   className?: string;
+  svgRef?: React.Ref<SVGSVGElement>;
 }) {
+  const root = useRef<SVGSVGElement>(null);
   const heat = heatOf(tempC);
-  const wisps = 1 + Math.round(heat * 2);
-  const submerged = phase !== "ready";
-
-  // The tea darkens as the biscuit gives itself up to it.
-  const teaTop = submerged ? mix("#9a5a22", "#6d3c14", Math.min(1, soak)) : "#9a5a22";
 
   const crumb = crumbOf(biscuit?.id ?? "digestive");
   const rect = RECTANGULAR.has(biscuit?.id ?? "");
-  const clipId = `soaked-${rect ? "r" : "c"}`;
+
+  // --- steam, continuous, retargeted whenever the kettle moves ------------
+  // This is the only thing that tells the dunker how hot the tea is, so it
+  // has to carry real information: how many wisps, how bright, how fast.
+  useGSAP(
+    () => {
+      const wisps = gsap.utils.toArray<SVGPathElement>("[data-wisp]");
+      wisps.forEach((wisp, i) => {
+        gsap.killTweensOf(wisp);
+        const visible = i <= Math.round(heat * 4);
+        gsap.set(wisp, { transformOrigin: "50% 100%" });
+        gsap.fromTo(
+          wisp,
+          { y: 16, opacity: 0, scaleX: 0.65 },
+          {
+            y: -34,
+            scaleX: 1.2,
+            duration: 4.2 - heat * 2.6,
+            delay: i * 0.42,
+            repeat: -1,
+            ease: "none",
+            keyframes: {
+              opacity: [0, visible ? 0.1 + heat * 0.62 : 0, 0],
+              easeEach: "none",
+            },
+          }
+        );
+      });
+    },
+    { dependencies: [heat], scope: root }
+  );
+
+  // --- the tea darkens as the biscuit gives itself up to it ---------------
+  useGSAP(
+    () => {
+      gsap.to("[data-brew-stop]", {
+        attr: { "stop-color": gsap.utils.interpolate("#a1601f", "#542d0d", Math.min(1, soak)) },
+        duration: 0.3,
+        ease: "none",
+      });
+    },
+    { dependencies: [soak], scope: root }
+  );
+
+  // --- ripples, only while something is actually in there -----------------
+  useGSAP(
+    () => {
+      const ring = root.current?.querySelector("[data-ripple]");
+      if (!ring) return;
+      if (phase !== "dunking") {
+        gsap.killTweensOf(ring);
+        gsap.set(ring, { opacity: 0 });
+        return;
+      }
+      // svgOrigin, not transformOrigin: a pixel transform-origin on an SVG
+      // child is resolved against the element's own box, which sends the ring
+      // flying off to the corner instead of spreading from the tea surface.
+      gsap.fromTo(
+        ring,
+        { opacity: 0.7, scale: 0.4, svgOrigin: `160 ${TEA_Y}` },
+        { opacity: 0, scale: 2.1, duration: 1.2, repeat: -1, ease: MOTION.arrive, svgOrigin: `160 ${TEA_Y}` }
+      );
+    },
+    { dependencies: [phase], scope: root }
+  );
+
+  const glassLight = shade(cupColor, 0.4);
+  const glassDark = shade(cupColor, -0.25);
+  const guideY =
+    guideMm != null ? TEA_Y + clampDepthMm(guideMm) * PX_PER_MM : null;
+
+  const Biscuit = () => (
+    <>
+      {broken ? (
+        // Two halves, parted along the wet line and tipping apart.
+        <>
+          <g transform="rotate(-18 146 107)">
+            <path
+              d={rect ? "M 130 79 L 158 79 L 158 121 L 130 121 Z" : "M 160 74 A 26 26 0 0 0 160 126 Z"}
+              fill={crumb.body}
+              stroke={crumb.edge}
+              strokeWidth="2"
+            />
+          </g>
+          <g transform="rotate(22 176 111)">
+            <path
+              d={rect ? "M 162 79 L 190 79 L 190 121 L 162 121 Z" : "M 160 74 A 26 26 0 0 1 160 126 Z"}
+              fill={crumb.body}
+              stroke={crumb.edge}
+              strokeWidth="2"
+            />
+          </g>
+        </>
+      ) : (
+        <>
+          {rect ? (
+            <rect x="130" y="79" width="60" height="42" rx="4" fill={crumb.body} stroke={crumb.edge} strokeWidth="2" />
+          ) : (
+            <circle cx="160" cy="100" r={BISCUIT_R} fill={crumb.body} stroke={crumb.edge} strokeWidth="2" />
+          )}
+          {crumb.top ? (
+            rect ? (
+              <rect x="130" y="79" width="60" height="18" rx="4" fill={crumb.top} opacity="0.95" />
+            ) : (
+              <path d="M 134 100 A 26 26 0 0 1 186 100 Z" fill={crumb.top} opacity="0.95" />
+            )
+          ) : null}
+          <g fill={crumb.edge} opacity="0.5">
+            <circle cx="150" cy="95" r="1.6" />
+            <circle cx="162" cy="89" r="1.6" />
+            <circle cx="170" cy="103" r="1.6" />
+            <circle cx="154" cy="109" r="1.6" />
+          </g>
+        </>
+      )}
+    </>
+  );
+
+  const hotness =
+    heat > 0.82 ? "furiously steaming" : heat > 0.55 ? "steaming" : heat > 0.3 ? "barely steaming" : "still";
 
   return (
     <svg
-      viewBox="0 0 320 330"
+      ref={svgRef ?? root}
+      viewBox={`0 0 ${VIEWBOX.w} ${VIEWBOX.h}`}
       className={className}
       role="img"
       aria-label={
         biscuit
-          ? `A ${biscuit.name} above a cup of tea at ${Math.round(tempC)} degrees`
-          : "A cup of tea"
+          ? `A ${biscuit.name} ${broken ? "broken in two" : "held"} above a ${hotness} glass of tea`
+          : `A ${hotness} glass of tea`
       }
     >
       <defs>
-        <linearGradient id="porcelain" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0" stopColor="#f3ece0" />
-          <stop offset="0.45" stopColor="#fffaf2" />
-          <stop offset="1" stopColor="#d9cfbe" />
+        <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor={glassDark} stopOpacity="0.72" />
+          <stop offset="0.3" stopColor={glassLight} stopOpacity="0.34" />
+          <stop offset="0.72" stopColor={cupColor} stopOpacity="0.3" />
+          <stop offset="1" stopColor={glassDark} stopOpacity="0.78" />
         </linearGradient>
-        <radialGradient id="brew" cx="0.5" cy="0.35" r="0.75">
-          <stop offset="0" stopColor={teaTop} />
-          <stop offset="1" stopColor="#4a2710" />
-        </radialGradient>
+        <linearGradient id="brew" x1="0" y1="0" x2="0" y2="1">
+          <stop data-brew-stop offset="0" stopColor="#a1601f" />
+          <stop offset="1" stopColor="#3a2009" />
+        </linearGradient>
         <filter id="soften" x="-60%" y="-60%" width="220%" height="220%">
-          <feGaussianBlur stdDeviation={1.6 + (1 - heat) * 2.2} />
+          <feGaussianBlur stdDeviation={1.5 + (1 - heat) * 2.4} />
         </filter>
-        {/* Everything below the tea line is wet. */}
-        <clipPath id={clipId}>
-          <rect x="0" y="0" width="320" height="196" />
+        {/* Nothing the biscuit does may escape the inside of the glass. */}
+        <clipPath id="inside-the-glass">
+          <path d={GLASS_INNER} />
         </clipPath>
       </defs>
 
-      {/* ---------------------------------------------------------------- */}
-      {/* Steam. Count, opacity and speed all read the temperature.        */}
-      {/* ---------------------------------------------------------------- */}
+      {/* Steam, behind the glass. Five wisps; how many you see is the reading. */}
       <g filter="url(#soften)">
-        {Array.from({ length: wisps }, (_, i) => {
-          const x = 140 + i * 20;
-          const delay = i * 0.55;
-          const duration = 3.5 - heat * 1.7;
+        {[0, 1, 2, 3, 4].map((i) => {
+          const x = 128 + i * 16;
           return (
-            <motion.path
+            <path
               key={i}
-              d={`M ${x} 150 C ${x - 14} 120, ${x + 14} 104, ${x} 74 C ${x - 11} 52, ${x + 9} 40, ${x} 22`}
+              data-wisp
+              d={`M ${x} 140 C ${x - 13} 112, ${x + 13} 96, ${x} 68 C ${x - 10} 48, ${x + 9} 36, ${x} 18`}
               stroke="#f6efe2"
               strokeWidth={5}
               strokeLinecap="round"
               fill="none"
-              initial={false}
-              animate={{
-                opacity: [0, 0.1 + heat * 0.45, 0],
-                y: [12, -26],
-                x: [0, i % 2 === 0 ? 7 : -7],
-              }}
-              transition={{
-                duration,
-                delay,
-                repeat: Infinity,
-                ease: "easeOut",
-                times: [0, 0.45, 1],
-              }}
+              opacity={0}
             />
           );
         })}
       </g>
 
-      {/* ---------------------------------------------------------------- */}
-      {/* The biscuit. Descends on hold; the tea line creeps up it.        */}
-      {/* ---------------------------------------------------------------- */}
-      {biscuit ? (
-        <motion.g
-          initial={false}
-          animate={{
-            y: submerged ? 78 : 0,
-            rotate: phase === "dunking" ? -8 : 0,
-          }}
-          transition={{ type: "spring", stiffness: 160, damping: 20 }}
-          style={{ originX: "160px", originY: "150px" }}
-        >
-          {/* The dry biscuit. */}
-          {rect ? (
-            <rect x="130" y="96" width="60" height="42" rx="4" fill={crumb.body} stroke={crumb.edge} strokeWidth="2" />
-          ) : (
-            <circle cx="160" cy="117" r="26" fill={crumb.body} stroke={crumb.edge} strokeWidth="2" />
-          )}
-          {crumb.top ? (
-            rect ? (
-              <rect x="130" y="96" width="60" height="18" rx="4" fill={crumb.top} opacity="0.95" />
-            ) : (
-              <path d="M 134 117 A 26 26 0 0 1 186 117 Z" fill={crumb.top} opacity="0.95" />
-            )
-          ) : null}
-          {/* Docker holes, because real biscuits have them. */}
-          <g fill={crumb.edge} opacity="0.5">
-            <circle cx="150" cy="112" r="1.6" />
-            <circle cx="162" cy="106" r="1.6" />
-            <circle cx="170" cy="120" r="1.6" />
-            <circle cx="154" cy="126" r="1.6" />
-          </g>
+      {/* Saucer. */}
+      <ellipse cx="160" cy="296" rx="100" ry="15" fill="#2c2419" opacity="0.5" />
+      <ellipse cx="160" cy="291" rx="96" ry="14" fill={cupColor} opacity="0.92" />
+      <ellipse cx="160" cy="288" rx="74" ry="10" fill={glassLight} opacity="0.85" />
 
-          {/* The soaked part, revealed only below the tea line. */}
-          <g clipPath={`url(#${clipId})`} opacity={submerged ? 1 : 0}>
-            {rect ? (
-              <rect x="130" y="96" width="60" height="42" rx="4" fill="#6a3f1c" />
-            ) : (
-              <circle cx="160" cy="117" r="26" fill="#6a3f1c" />
-            )}
-          </g>
-        </motion.g>
-      ) : null}
-
-      {/* ---------------------------------------------------------------- */}
-      {/* Saucer, cup, handle, tea.                                        */}
-      {/* ---------------------------------------------------------------- */}
-      <ellipse cx="160" cy="300" rx="104" ry="17" fill="#2c2419" opacity="0.55" />
-      <ellipse cx="160" cy="294" rx="100" ry="16" fill="url(#porcelain)" />
-      <ellipse cx="160" cy="291" rx="78" ry="11" fill="#d7ccb9" opacity="0.6" />
-
-      {/* Handle behind the cup wall. */}
+      {/* Handle, behind the body. */}
       <path
-        d="M 232 212 C 272 206, 276 262, 230 262"
-        stroke="url(#porcelain)"
-        strokeWidth="13"
+        d="M 240 178 C 284 172, 288 236, 236 236"
+        stroke={cupColor}
+        strokeOpacity="0.8"
+        strokeWidth="12"
         fill="none"
         strokeLinecap="round"
       />
 
-      <path
-        d="M 82 190 L 94 272 Q 96 286 112 286 L 208 286 Q 224 286 226 272 L 238 190 Z"
-        fill="url(#porcelain)"
-      />
-      <ellipse cx="160" cy="190" rx="78" ry="17" fill="#efe6d8" />
-      <ellipse cx="160" cy="192" rx="72" ry="14" fill="url(#brew)" />
+      {/* The tea itself, a visible column, so depth means something. */}
+      <g clipPath="url(#inside-the-glass)">
+        <rect x="70" y={TEA_Y} width="180" height={TEA_FLOOR - TEA_Y + 20} fill="url(#brew)" />
 
-      {/* Ripples, while something is actually in there. */}
-      {phase === "dunking" ? (
-        <motion.ellipse
-          cx="160"
-          cy="192"
-          rx="30"
-          ry="6"
-          fill="none"
-          stroke="#e7c9a0"
-          strokeWidth="1.4"
-          initial={{ opacity: 0.7, scale: 0.4 }}
-          animate={{ opacity: 0, scale: 2.2 }}
-          transition={{ duration: 1.2, repeat: Infinity, ease: "easeOut" }}
-          style={{ originX: "160px", originY: "192px" }}
-        />
+        {/* Where the biscuit ends up if you stop the hand right now.
+            The swing moves these two nodes directly, sixty times a second,
+            rather than re-rendering the whole cup for a number. */}
+        {guideY != null ? (
+          <>
+            <line
+              data-guide-line
+              x1="78"
+              y1={guideY}
+              x2="242"
+              y2={guideY}
+              stroke="#f0c179"
+              strokeWidth="1.6"
+              strokeDasharray="6 5"
+              opacity="0.9"
+            />
+            {/* Below the line, not above: at a shallow depth the line sits
+                right under the surface, and anything above it disappears
+                behind the tea-surface ellipse. Left-anchored and well inside,
+                because the glass tapers and a right-hung label gets clipped. */}
+            <text
+              data-guide-label
+              x="106"
+              y={guideY + 15}
+              textAnchor="start"
+              fill="#f0c179"
+              fontSize="13"
+              fontFamily={MONO}
+              opacity="0.9"
+            >
+              {clampDepthMm(guideMm ?? 0).toFixed(0)} mm
+            </text>
+          </>
+        ) : null}
+      </g>
+
+      {/* The arm, the hand, the biscuit. One group, pivoting at the elbow.
+          Drawn after the tea so the biscuit is visible descending into it,
+          and before the glass tint so the submerged part looks submerged. */}
+      {showArm && biscuit ? (
+        <g data-arm style={{ transformOrigin: `${ELBOW.x}px ${ELBOW.y}px` }}>
+          <g opacity="0.42">
+            {/* Forearm: off-frame elbow to wrist. */}
+            <path d="M 446 86 L 198 112 L 196 86 L 444 60 Z" fill="#e8d9c4" />
+            <path d="M 444 68 L 200 94" stroke="#f6efe2" strokeWidth="2" opacity="0.45" />
+            {/* Palm, and two fingers pinching the biscuit by its edge —
+                precisely the grip Fisher prescribed. */}
+            <path d="M 200 78 Q 214 74 216 88 Q 218 104 204 112 Q 190 114 188 98 Z" fill="#e8d9c4" />
+            <path d="M 200 82 Q 186 80 182 90 Q 180 99 192 100" fill="#e8d9c4" />
+            <path d="M 199 100 Q 186 102 185 110 Q 185 118 196 116" fill="#dfcdb3" />
+          </g>
+          <Biscuit />
+        </g>
       ) : null}
 
-      {/* The rim, drawn last so the biscuit passes behind it. */}
-      <ellipse
-        cx="160"
-        cy="190"
-        rx="78"
-        ry="17"
-        fill="none"
-        stroke="#fffaf2"
-        strokeWidth="4"
+      {/* A free-standing biscuit, for the pages that show no arm. */}
+      {!showArm && biscuit ? <Biscuit /> : null}
+
+      {/* The glass in front: a tint, not a wall. */}
+      <path d={GLASS} fill="url(#glass)" />
+      <path
+        d="M 92 162 L 112 258"
+        stroke="#ffffff"
+        strokeOpacity="0.28"
+        strokeWidth="5"
+        strokeLinecap="round"
       />
+
+      {/* Whatever the dunker had printed on their cup. */}
+      {cupText ? (
+        <text
+          x="160"
+          y="238"
+          textAnchor="middle"
+          fill={shade(cupColor, -0.7)}
+          fontSize="18"
+          fontFamily={MONO}
+          letterSpacing="0.5"
+        >
+          {cupText}
+        </text>
+      ) : null}
+
+      {/* The surface, and the ring the biscuit makes breaking it. */}
+      <ellipse cx="160" cy={TEA_Y} rx="84" ry="13" fill="#78471a" opacity="0.9" />
+      <ellipse cx="160" cy={TEA_Y - 1} rx="80" ry="11" fill="#9d5f24" opacity="0.75" />
+      <ellipse
+        data-ripple
+        cx="160"
+        cy={TEA_Y}
+        rx="30"
+        ry="5"
+        fill="none"
+        stroke="#e7c9a0"
+        strokeWidth="1.4"
+        opacity="0"
+      />
+
+      {/* The rim last of all, so the biscuit passes behind it. */}
+      <ellipse cx="160" cy="150" rx="86" ry="14" fill="none" stroke={glassLight} strokeWidth="4.5" opacity="0.95" />
+
+      {/* The timer, above the rim, once the biscuit is actually under. */}
+      {timerSeconds != null ? (
+        <text
+          data-timer
+          x="160"
+          y="40"
+          textAnchor="middle"
+          fill="#c8842a"
+          fontSize="38"
+          fontFamily={MONO}
+          letterSpacing="1"
+        >
+          {timerSeconds.toFixed(1)}s
+        </text>
+      ) : null}
     </svg>
   );
-}
-
-/** Blend two hex colours. Small enough not to earn a dependency. */
-function mix(a: string, b: string, t: number) {
-  const parse = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const [r1, g1, b1] = parse(a);
-  const [r2, g2, b2] = parse(b);
-  const to = (x: number) => Math.round(x).toString(16).padStart(2, "0");
-  return `#${to(r1 + (r2 - r1) * t)}${to(g1 + (g2 - g1) * t)}${to(b1 + (b2 - b1) * t)}`;
 }

@@ -1,25 +1,51 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
+import { Disclosure } from "@/components/disclosure";
 import Link from "next/link";
 import { Refresh } from "@/app/refresh";
 import { Verdict } from "./verdict";
 import { awaitingWitness, findingsForMany, reviewerAccuracy } from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
 
+export const metadata: Metadata = {
+  title: "The review bench",
+  description:
+    "Rule on a stranger's biscuit from the assay findings alone. You are shown what " +
+    "the panel measured, not what the physics concluded, and each ruling resumes a " +
+    "durable run parked at step.waitForEvent.",
+  alternates: { canonical: "/witness" },
+};
+
 export default function WitnessPage() {
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
-      <h1 className="text-lg tracking-[0.2em] text-tea">THE REVIEW BENCH</h1>
-      <p className="mt-2 text-sm text-muted">
-        Somebody held a biscuit under their tea and let go. Whether it survived
-        is an empirical claim, and the Apparatus will not settle it alone — so
-        you will. Each ruling resumes a run parked at{" "}
-        <code className="text-steam">step.waitForEvent</code> and scores the
-        doctrine that produced it, hours after the variant was chosen.
+    <main className="mx-auto max-w-3xl px-5 pb-16 pt-24">
+      <p className="label">Somebody else&apos;s biscuit</p>
+      <h1 className="display mt-2 text-act text-tea">Be the judge</h1>
+      <p className="mt-3 text-base text-ink">
+        A stranger dunked a biscuit and let go. Below are the measurements
+        taken off it. You decide: did it survive, or did it break?
       </p>
-      <p className="mt-3 text-sm text-ink">
-        You are shown what the panel found. You are not shown what the Apparatus
-        concluded. You can be wrong, and if you are, the dunker will be told.
+      <p className="mt-3 text-sm text-muted">
+        You are shown what was measured. You are not shown what the Apparatus
+        concluded — that would be telling. You can be wrong, and if you are,
+        the person whose biscuit it was will be told exactly how wrong.
       </p>
+
+      <Disclosure
+        className="mt-6"
+        summary="What happens when I rule?"
+        hint="The technical account, for anyone who wants it."
+      >
+        <p className="text-sm text-muted">
+          Each dunk is a workflow that has been parked at{" "}
+          <code className="text-steam">step.waitForEvent</code> for up to
+          forty-eight hours, holding its place and costing nothing, waiting for
+          a human verdict. Your ruling is the event it resumes on. It is then
+          compared against the Washburn calculation and used to score the
+          experiment variant that produced the dunk — hours after that variant
+          was chosen, which is the whole reason the run has to be durable.
+        </p>
+      </Disclosure>
 
       <Suspense fallback={<p className="label steeping mt-8">looking for unobserved biscuits…</p>}>
         <Queue />

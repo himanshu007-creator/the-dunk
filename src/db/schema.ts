@@ -14,6 +14,16 @@ export const dunks = pgTable("dunks", {
   experimentName: text("experiment_name"),
   doctrine: text("doctrine"),
 
+  // How deep the dunker aimed, and how deep the hand actually went. They
+  // differ whenever Day 12 drew `slip`, and that gap is the experiment.
+  requestedDepthMm: real("requested_depth_mm"),
+  immersionMm: real("immersion_mm"),
+
+  // The cup the dunker made. Kept here rather than in localStorage so a
+  // shared link and its certificate show their cup, not a generic one.
+  cupColor: text("cup_color"),
+  cupText: text("cup_text"),
+
   // Physics, as computed.
   immersionSeconds: real("immersion_seconds"),
   soakedMm: real("soaked_mm"),

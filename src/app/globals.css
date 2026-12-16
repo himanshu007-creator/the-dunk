@@ -11,48 +11,112 @@
 
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------ */
+/* Design tokens                                                       */
+/*                                                                     */
+/* Contrast is measured against --color-void, not guessed. Text tokens */
+/* clear 4.5:1 (WCAG AA); --color-edge clears 3:1, which is what 1.4.11 */
+/* asks of a border that carries meaning. --color-line is 1.31:1 and is */
+/* therefore allowed on decorative dividers only, never on a control.   */
+/* ------------------------------------------------------------------ */
 @theme {
-  --color-void: #0a0806;
-  --color-panel: #13100b;
-  --color-line: #2c2419;
-  --color-ink: #ece4d4;
-  --color-muted: #978b77;
-  --color-tea: #c8842a;
-  --color-steam: #6fa8b5;
-  --color-lost: #d2492f;
-  --color-survived: #85b26a;
+  --color-void: #0a0806;        /* page */
+  --color-panel: #14110c;       /* raised surface */
+  --color-sunk: #070504;        /* recessed surface */
+  --color-line: #2c2419;        /* 1.31:1 — decorative hairlines only */
+  --color-edge: #726247;        /* 3.38:1 — control borders, focus rings */
 
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --color-ink: #ece4d4;         /* 15.82:1 */
+  --color-muted: #9d9183;       /*  6.49:1 */
+  --color-tea: #c8842a;         /*  6.46:1 */
+  --color-tea-bright: #e0a050;  /*  8.87:1 */
+  --color-steam: #6fa8b5;       /*  7.56:1 */
+  --color-survived: #85b26a;    /*  8.16:1 */
+  --color-lost: #e05a3c;        /*  5.42:1 */
+  --color-porcelain: #f3ece0;   /* the cup itself, in SVG */
+
+  --font-display: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fluid scale: readable at 360px, imposing at 1920, no breakpoint jumps. */
+  --text-hero: clamp(2.75rem, 11vw, 8rem);
+  --text-hero--line-height: 0.92;
+  --text-act: clamp(1.75rem, 5.5vw, 3.75rem);
+  --text-act--line-height: 1.04;
+  --text-lede: clamp(1rem, 2.1vw, 1.375rem);
+  --text-lede--line-height: 1.5;
+
+  /* Motion language. Micro, element, scene. */
+  --ease-arrive: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-micro: 180ms;
+  --duration-element: 400ms;
 }
 
-html {
-  color-scheme: dark;
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    background:
+      radial-gradient(1200px 700px at 50% -8%, #1b1409 0%, transparent 62%),
+      var(--color-void);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Keyboard operation is not optional here: the whole thing can be dunked
+     from the space bar, so the ring has to be visible everywhere. */
+  :focus-visible {
+    outline: 2px solid var(--color-tea);
+    outline-offset: 2px;
+    border-radius: 1px;
+  }
+
+  ::selection {
+    background: var(--color-tea);
+    color: var(--color-void);
+  }
+
+  /* Nothing here is load-bearing on motion. Turn it all off on request. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
 }
 
-body {
-  background:
-    radial-gradient(1100px 600px at 50% -10%, #1a1309 0%, transparent 60%),
-    var(--color-void);
-  color: var(--color-ink);
-  font-family: var(--font-mono);
-  -webkit-font-smoothing: antialiased;
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.02em;
 }
 
-/* The rule above a section heading, as a lab report would set it. */
-.hr {
-  border-top: 1px solid var(--color-line);
-}
-
-.panel {
-  background: color-mix(in srgb, var(--color-panel) 88%, transparent);
+@utility panel-surface {
+  background: color-mix(in srgb, var(--color-panel) 92%, transparent);
   border: 1px solid var(--color-line);
 }
 
-.label {
+@utility label {
   font-size: 0.6875rem;
-  letter-spacing: 0.18em;
+  line-height: 1.2;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
   color: var(--color-muted);
+}
+
+/* The screen a pinned act occupies. dvh, because on iOS Safari the URL bar
+   makes vh taller than the screen and the act gets clipped. */
+@utility act-screen {
+  min-height: 100dvh;
 }
 
 /* Native range input, restyled rather than replaced. */
@@ -60,29 +124,49 @@ input[type="range"] {
   appearance: none;
   width: 100%;
   height: 2px;
-  background: var(--color-line);
+  background: var(--color-edge);
   outline: none;
+  cursor: pointer;
 }
 input[type="range"]::-webkit-slider-thumb {
   appearance: none;
-  width: 14px;
-  height: 14px;
+  width: 22px;
+  height: 22px;
   border-radius: 999px;
   background: var(--color-tea);
-  cursor: grab;
-  border: 2px solid var(--color-void);
+  border: 3px solid var(--color-void);
   box-shadow: 0 0 0 1px var(--color-tea);
+  cursor: grab;
+  transition: transform var(--duration-micro) var(--ease-arrive);
+}
+input[type="range"]:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+  cursor: grabbing;
 }
 input[type="range"]::-moz-range-thumb {
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--color-void);
+  width: 22px;
+  height: 22px;
+  border: 3px solid var(--color-void);
   border-radius: 999px;
   background: var(--color-tea);
 }
 
 @keyframes steep {
-  0%, 100% { opacity: 0.35; transform: translateY(0); }
-  50% { opacity: 1; transform: translateY(-3px); }
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
 }
 .steeping { animation: steep 1.6s ease-in-out infinite; }
+
+/* Links that draw their own underline. */
+@utility underline-draw {
+  background-image: linear-gradient(var(--color-tea), var(--color-tea));
+  background-size: 0% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  transition: background-size var(--duration-element) var(--ease-arrive);
+
+  &:hover,
+  &:focus-visible {
+    background-size: 100% 1px;
+  }
+}

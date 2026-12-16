@@ -11,14 +11,18 @@ import {
   teaWentCold,
 } from "@/inngest/events";
 import { dunkerId } from "@/lib/dunker";
-import { biscuitById, type Doctrine } from "@/lib/washburn";
+import { biscuitById, clampDepthMm } from "@/lib/washburn";
 
 /** Day 1–12. Everything downstream hangs off this one event. */
 export async function requestDunk(input: {
   biscuitId: string;
   teaTempC: number;
   requestedSeconds: number;
+  /** Where the dunker stopped the swinging hand, in mm. */
+  requestedDepthMm: number;
   dunkerName?: string;
+  cupColor?: string;
+  cupText?: string;
 }) {
   if (!biscuitById(input.biscuitId)) {
     throw new Error(`No such biscuit: ${input.biscuitId}`);
@@ -31,7 +35,10 @@ export async function requestDunk(input: {
       biscuitId: input.biscuitId,
       teaTempC: input.teaTempC,
       requestedSeconds: input.requestedSeconds,
+      requestedDepthMm: clampDepthMm(input.requestedDepthMm),
       ...(input.dunkerName ? { dunkerName: input.dunkerName } : {}),
+      ...(input.cupColor ? { cupColor: input.cupColor } : {}),
+      ...(input.cupText ? { cupText: input.cupText } : {}),
     })
   );
   return dunkId;
@@ -65,7 +72,7 @@ export async function previewDunk(input: {
   biscuitId: string;
   teaTempC: number;
   seconds: number;
-  doctrine: Doctrine;
+  immersionMm: number;
 }) {
   await inngest.send(previewRequested.create({ dunkerId: await dunkerId(), ...input }));
 }

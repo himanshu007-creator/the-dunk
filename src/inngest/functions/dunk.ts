@@ -9,8 +9,11 @@ import {
 import { apparatusChannel, dunkChannel } from "../channels";
 import { capillaryService } from "./capillary-service";
 import {
-  DOCTRINE_LABEL, IMMERSION_MM, type Doctrine, assessDunk, biscuitById, safeDunkSeconds,
+  SLIP_FACTOR, assessDunk, biscuitById, clampDepthMm, safeDunkSeconds,
 } from "@/lib/washburn";
+
+/** Day 12's two variants: the hand holds your depth, or it does not. */
+type Hand = "steady" | "slip";
 
 /**
  * THE DUNK.
@@ -43,7 +46,13 @@ export const dunk = inngest.createFunction(
     ],
   },
   async ({ event, step, group, runId }) => {
-    const { dunkId, dunkerId, dunkerName, biscuitId, teaTempC, requestedSeconds } = event.data;
+    const {
+      dunkId, dunkerId, dunkerName, biscuitId, teaTempC, requestedSeconds,
+      requestedDepthMm, cupColor, cupText,
+    } = event.data;
+
+    /** Where the dunker stopped the swinging hand. The aim, not the outcome. */
+    const aimedMm = clampDepthMm(requestedDepthMm);
 
     /**
      * Tell the contraption which stage it is on. Non-durable and deliberately
@@ -85,6 +94,7 @@ export const dunk = inngest.createFunction(
     await step.run("open-the-record", async () => {
       await db.insert(dunks).values({
         id: dunkId, dunkerId, dunkerName, biscuitId, teaTempC,
+        requestedDepthMm: aimedMm, cupColor, cupText,
         runId, status: "assaying",
       }).onConflictDoNothing();
     });
@@ -95,11 +105,10 @@ export const dunk = inngest.createFunction(
     // ---------------------------------------------------------------------
     await ping(1, "step.run", "record-open", "The record is open. From here the Apparatus does not re-dunk; it cannot.");
 
-    const doctrineForAssay: Doctrine = "fisher";
     await ping(3, "step.invoke", "capillary-measurement", "Measuring the capillary front. The instrument is unreliable and will be asked up to ten times.");
     const capillary = await step.invoke("measure-capillary-front", {
       function: capillaryService,
-      data: { dunkId, biscuitId, teaTempC, doctrine: doctrineForAssay },
+      data: { dunkId, biscuitId, teaTempC, immersionMm: aimedMm },
       timeout: "5m",
     });
 
@@ -113,7 +122,10 @@ export const dunk = inngest.createFunction(
     await step.sendEvent(
       "summon-the-panel",
       ASSAY_PROPERTIES.map((property) =>
-        assayRequested.create({ dunkId, property, biscuitId, teaTempC, doctrine: doctrineForAssay })
+        assayRequested.create({
+          dunkId, property, biscuitId, teaTempC,
+          doctrine: "fisher", immersionMm: aimedMm,
+        })
       )
     );
 
@@ -144,45 +156,47 @@ export const dunk = inngest.createFunction(
     // a human verdict that will not arrive for hours.
     // ---------------------------------------------------------------------
     await ping(11, "batchEvents", "ledger-reported", `${panel.data.measurements} measurements committed in ${panel.data.ledgerWrites} ledger writes.`);
-    await ping(12, "group.experiment", "doctrine-selection", "Selecting a dunking doctrine: Fisher's shallow entry, or the vertical plunge.");
+    await ping(12, "group.experiment", "doctrine-selection", `Lowering the hand. You aimed for ${aimedMm.toFixed(1)} mm; whether the Apparatus holds that depth is not up to you.`);
 
-    const immerse = (doctrine: Doctrine) => async () => {
-      // The dunker chose the duration. The doctrine decides whether they get
-      // away with it, which is precisely what the experiment measures: on a
-      // Digestive at 82 C, Fisher affords about 5.1 s and the plunge 0.8 s.
+    const immerse = (hand: Hand) => async () => {
+      // The dunker chose the duration and aimed the depth. The experiment
+      // decides whether the hand honours that aim or slips past it, which on
+      // a Digestive at 82 C is the difference between holding and not.
       const seconds = requestedSeconds;
+      const immersionMm = clampDepthMm(hand === "steady" ? aimedMm : aimedMm * SLIP_FACTOR);
 
       // DAY 5 — sleepUntil. The immersion itself. A real instant, computed
       // from the Washburn coefficient the Capillary Service measured.
-      const withdrawAt = await step.run(`schedule-withdrawal-${doctrine}`, () =>
+      const withdrawAt = await step.run(`schedule-withdrawal-${hand}`, () =>
         new Date(Date.now() + Math.max(seconds, 0.5) * 1000).toISOString()
       );
-      await ping(5, "step.sleepUntil", "immersed", `Immersed under the ${doctrine} doctrine for ${seconds.toFixed(2)} s, withdrawing at ${new Date(withdrawAt).toISOString().slice(11, 23)}.`);
-      await step.sleepUntil(`immerse-${doctrine}`, withdrawAt);
+      await ping(5, "step.sleepUntil", "immersed", `Immersed ${immersionMm.toFixed(1)} mm deep for ${seconds.toFixed(2)} s, withdrawing at ${new Date(withdrawAt).toISOString().slice(11, 23)}.`);
+      await step.sleepUntil(`immerse-${hand}`, withdrawAt);
 
-      return { doctrine, seconds, immersionMm: IMMERSION_MM[doctrine] };
+      return { hand, seconds, immersionMm };
     };
 
     const { result: immersion, variant, experimentRef } = await group.experiment(
       "dunk-doctrine",
       {
-        variants: { fisher: immerse("fisher"), plunge: immerse("plunge") },
-        select: experiment.weighted({ fisher: 50, plunge: 50 }),
+        variants: { steady: immerse("steady"), slip: immerse("slip") },
+        select: experiment.weighted({ steady: 50, slip: 50 }),
       }
     );
 
-    const doctrine = immersion.doctrine;
+    const doctrine = immersion.hand === "steady" ? "steady hand" : "the hand slipped";
 
     // ---------------------------------------------------------------------
     // The physics, applied. This is a prediction, not a verdict.
     // ---------------------------------------------------------------------
-    const outcome = assessDunk(biscuit, teaTempC, doctrine, immersion.seconds);
+    const outcome = assessDunk(biscuit, teaTempC, immersion.immersionMm, immersion.seconds);
 
     await step.run("record-the-immersion", async () => {
       await db.update(dunks).set({
         doctrine,
+        immersionMm: immersion.immersionMm,
         experimentName: experimentRef.experimentName,
-          immersionSeconds: immersion.seconds,
+        immersionSeconds: immersion.seconds,
         soakedMm: outcome.soakedMm,
         criticalMm: outcome.criticalMm,
         safeSeconds: outcome.safeSeconds,
@@ -191,7 +205,7 @@ export const dunk = inngest.createFunction(
       }).where(eq(dunks.id, dunkId));
     });
 
-    await ping(5, "step.sleepUntil", "withdrawn", `Withdrawn. ${outcome.soakedMm.toFixed(1)} mm soaked against a ${outcome.criticalMm.toFixed(1)} mm limit.`);
+    await ping(5, "step.sleepUntil", "withdrawn", `Withdrawn from ${immersion.immersionMm.toFixed(1)} mm. ${outcome.soakedMm.toFixed(1)} mm soaked against a ${outcome.criticalMm.toFixed(1)} mm limit.`);
 
     // DAY 7 — hand off to the Kettle, which is throttled and will get to it.
     await step.sendEvent("ask-the-kettle", narrationRequested.create({
@@ -200,7 +214,7 @@ export const dunk = inngest.createFunction(
       verdict: outcome.survived ? "survived" : "lost",
       soakedMm: outcome.soakedMm,
       criticalMm: outcome.criticalMm,
-      doctrine,
+      doctrine: immersion.hand === "steady" ? "fisher" : "plunge",
     }));
 
     // ---------------------------------------------------------------------
@@ -233,7 +247,7 @@ export const dunk = inngest.createFunction(
           verdict: "unobserved",
           soakedMm: outcome.soakedMm,
           criticalMm: outcome.criticalMm,
-          doctrine: DOCTRINE_LABEL[doctrine],
+          doctrine,
         })
         .catch(() => undefined);
 
@@ -269,7 +283,7 @@ export const dunk = inngest.createFunction(
         verdict,
         soakedMm: outcome.soakedMm,
         criticalMm: outcome.criticalMm,
-        doctrine: DOCTRINE_LABEL[doctrine],
+        doctrine,
       })
       .catch(() => undefined);
 
@@ -303,7 +317,7 @@ export const dunk = inngest.createFunction(
       predictedSurvival: outcome.survived,
       reviewerWasWrong: (verdict === "survived") !== outcome.survived,
       variant,
-      doctrine: DOCTRINE_LABEL[doctrine],
+      doctrine,
         immersionSeconds: immersion.seconds,
       soakedMm: outcome.soakedMm,
       criticalMm: outcome.criticalMm,

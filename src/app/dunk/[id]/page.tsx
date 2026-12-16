@@ -1,7 +1,10 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { Refresh } from "@/app/refresh";
 import { Reveal } from "@/components/reveal";
 import { Interventions } from "./buttons";
+import { Disclosure } from "@/components/disclosure";
+import { DEFAULT_CUP, Teacup } from "@/components/teacup";
 import { findingsFor, oneDunk } from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
 import { TWELVE } from "@/lib/twelve";
@@ -38,11 +41,50 @@ function reached(day: number, d: Dunk): boolean {
   }
 }
 
+/**
+ * A dunk is one person's result, not a page worth indexing — but the card has
+ * to be worth clicking, so the title and description carry the verdict while
+ * robots is told to leave it out of the index. opengraph-image.tsx in this
+ * folder draws the certificate itself.
+ */
+export async function generateMetadata({
+  params,
+}: PageProps<"/dunk/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  const dunk = await oneDunk(id).catch(() => null);
+  const biscuit = dunk ? biscuitById(dunk.biscuitId) : null;
+  const name = biscuit?.name ?? "A biscuit";
+
+  const held = dunk?.predictedSurvival;
+  const title =
+    held === null || held === undefined
+      ? `${name} is still in the tea`
+      : held
+        ? `${name} held`
+        : `${name} was lost`;
+
+  const description = dunk
+    ? `Dunked at ${dunk.teaTempC.toFixed(0)} °C for ` +
+      `${dunk.immersionSeconds?.toFixed(1) ?? "?"} s${dunk.doctrine ? `, ${dunk.doctrine} doctrine` : ""}. ` +
+      (dunk.soakedMm !== null && dunk.criticalMm !== null
+        ? `${dunk.soakedMm.toFixed(1)} mm soaked against a ${dunk.criticalMm.toFixed(1)} mm limit.`
+        : "The Apparatus is still measuring.")
+    : "A record in the Apparatus.";
+
+  return {
+    title,
+    description,
+    robots: { index: false, follow: true },
+    openGraph: { title, description, url: `/dunk/${id}` },
+    twitter: { card: "summary_large_image", title, description },
+  };
+}
+
 export default function DunkPage({ params }: PageProps<"/dunk/[id]">) {
   // `params` is runtime data: awaiting it above the boundary would stop Next
   // from prerendering the shell at all. The promise goes down, not the value.
   return (
-    <main className="mx-auto max-w-3xl px-5 py-10">
+    <main className="mx-auto max-w-3xl px-5 pb-16 pt-24">
       <Suspense fallback={<p className="label steeping">opening the record…</p>}>
         <Record params={params} />
       </Suspense>
@@ -73,11 +115,17 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
     <>
       <Refresh stop={settled} everyMs={2000} />
 
-      <p className="label">
-        {biscuit?.name ?? dunk.biscuitId} · {dunk.teaTempC.toFixed(0)} °C
-        {dunk.immersionSeconds ? ` · held ${dunk.immersionSeconds.toFixed(1)} s` : ""}
-      </p>
-      <h1 className="mt-1 break-all text-xs text-muted">{dunk.id}</h1>
+      <h1 className="label">
+        {biscuit?.name ?? dunk.biscuitId}
+        {settled ? ` · ${dunk.teaTempC.toFixed(0)} °C` : ""}
+        {dunk.immersionSeconds ? ` · ${dunk.immersionSeconds.toFixed(1)} s under` : ""}
+        {dunk.immersionMm ? ` · ${dunk.immersionMm.toFixed(0)} mm deep` : ""}
+      </h1>
+      {settled ? (
+        <p className="mt-2 text-sm text-muted">
+          The tea was {dunk.teaTempC.toFixed(0)} °C. Did you read the steam right?
+        </p>
+      ) : null}
 
       {/* ---------------------------------------------------------------- */}
       {/* Settled: the reveal. Numbers appear here and nowhere earlier.     */}
@@ -86,6 +134,12 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
         <Reveal
           verdict={dunk.status as "survived" | "lost" | "unobserved"}
           predictedSurvival={dunk.predictedSurvival}
+          biscuitId={dunk.biscuitId}
+          tempC={dunk.teaTempC}
+          seconds={dunk.immersionSeconds}
+          depthMm={dunk.immersionMm}
+          cupColor={dunk.cupColor}
+          cupText={dunk.cupText}
           soakedMm={dunk.soakedMm ?? 0}
           criticalMm={dunk.criticalMm ?? 0}
           doctrine={dunk.doctrine ?? "unknown doctrine"}
@@ -112,8 +166,20 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
           <p className="text-lost">{dunk.failureReason ?? "The dunk was called off."}</p>
         </section>
       ) : (
-        <section className="mt-8">
-          <p className="label steeping">the apparatus is working</p>
+        <section className="mt-8 flex flex-col items-center">
+          <Teacup
+            biscuit={biscuit ?? null}
+            tempC={dunk.teaTempC}
+            phase="dunking"
+            soak={Math.min(1, (dunk.soakedMm ?? 0) / (dunk.criticalMm || 1))}
+            cupColor={dunk.cupColor ?? DEFAULT_CUP}
+            {...(dunk.cupText ? { cupText: dunk.cupText } : {})}
+            className="w-full max-w-[260px]"
+          />
+          <p className="label steeping mt-4">the apparatus is working</p>
+          <p className="mt-2 max-w-sm text-center text-sm text-muted">
+            Twelve stages, running on your biscuit right now. Changed your mind?
+          </p>
           <div className="mt-4">
             <Interventions dunkId={dunk.id} />
           </div>
@@ -121,9 +187,16 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
       )}
 
       {/* ---------------------------------------------------------------- */}
-      {/* The twelve, lighting up as the run climbs them.                   */}
+      {/* Everything technical, folded away. A visitor who only wanted to    */}
+      {/* dunk a biscuit never has to open this; an engineer opens it once   */}
+      {/* and sees the whole run.                                            */}
       {/* ---------------------------------------------------------------- */}
-      <p className="label mt-12">The twelve, as performed</p>
+      <Disclosure
+        className="mt-12"
+        summary="See how it went"
+        hint={`The twelve stages this biscuit passed through, and all ${findings.length} measurements taken on it.`}
+      >
+      <p className="label">The twelve, as performed</p>
       <ol className="mt-3 divide-y divide-line border border-line text-sm">
         {TWELVE.map((rung) => {
           const done = reached(rung.day, dunk);
@@ -169,6 +242,7 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
           ))
         )}
       </ul>
+      </Disclosure>
     </>
   );
 }
