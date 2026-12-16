@@ -30,9 +30,14 @@ export const registrar = inngest.createFunction(
     //
     // Note this is not load-bearing for correctness: one UPDATE is the
     // guarantee. It buys an ordered story and a protected pool.
+    //
+    // The account-wide cap is 5, not 10: Inngest's free plan refuses to
+    // register an app whose declared concurrency exceeds the plan limit, and
+    // refuses the whole app, not the one function. 5 is still well above the
+    // number of people who rule on the same biscuit at once.
     concurrency: [
       { key: "event.data.dunkId", limit: 1 },
-      { limit: 10 },
+      { limit: 5 },
     ],
   },
   async ({ event, step }) => {
