@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Disclosure } from "@/components/disclosure";
 import { Hero } from "@/components/landing/hero";
+import { Morph } from "@/components/landing/morph";
 import { Reveal } from "@/lib/motion";
 import { CountUp } from "@/components/landing/count-up";
 import { TwelveRail } from "@/components/landing/twelve-rail";
@@ -15,6 +16,8 @@ export default function Home() {
       <Hero />
 
       <HowItWent />
+
+      <Morph />
 
       <Suspense fallback={<p className="label steeping px-5 py-16">reading the ledger…</p>}>
         <Ledger />
@@ -128,33 +131,64 @@ async function Ledger() {
           ))}
         </Reveal>
 
-        <h3 className="label mt-10">Recently</h3>
+        {/* Events, not totals.
+            A round number reads as marketing; a row with a timestamp, a
+            duration and a unit reads as a database, because that is what it
+            is. Every value here is a real column from a real run — nothing
+            on this page is ever invented, which besides being the decent
+            thing is also now a regulated matter. */}
+        <h3 className="label mt-10">The last few, as they happened</h3>
         <ul className="mt-3 divide-y divide-line border border-line">
           {recent.length === 0 ? (
             <li className="p-4 text-sm text-muted">Nothing has been dunked yet.</li>
           ) : (
-            recent.map((d) => (
-              <li key={d.id} className="flex items-center justify-between gap-4 p-3 text-sm">
-                <Link href={`/dunk/${d.id}`} className="underline-draw truncate">
-                  {biscuitById(d.biscuitId)?.name ?? d.biscuitId} · {d.teaTempC.toFixed(0)} °C
-                </Link>
-                <span
-                  className={
-                    d.predictedSurvival === false
-                      ? "text-xs text-lost"
-                      : d.predictedSurvival === true
-                        ? "text-xs text-survived"
-                        : "text-xs text-muted"
-                  }
-                >
-                  {d.predictedSurvival === null
-                    ? "still going"
-                    : d.predictedSurvival
-                      ? "held"
-                      : "lost"}
-                </span>
-              </li>
-            ))
+            recent.map((d) => {
+              const ruledIn =
+                d.witnessedAt && d.createdAt
+                  ? Math.max(0, Math.round((+d.witnessedAt - +d.createdAt) / 1000))
+                  : null;
+              return (
+                <li key={d.id} className="p-3 text-sm">
+                  <Link href={`/dunk/${d.id}`} className="group block">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <time
+                        dateTime={d.createdAt.toISOString()}
+                        className="shrink-0 font-mono text-xs tabular-nums text-muted"
+                      >
+                        {d.createdAt.toISOString().slice(11, 19)}
+                      </time>
+                      <span className="underline-draw truncate">
+                        {biscuitById(d.biscuitId)?.name ?? d.biscuitId}
+                      </span>
+                      <span className="font-mono text-xs tabular-nums text-muted">
+                        {d.immersionSeconds?.toFixed(1) ?? "—"} s ·{" "}
+                        {d.teaTempC.toFixed(0)} °C
+                        {d.immersionMm != null ? ` · ${d.immersionMm.toFixed(0)} mm` : ""}
+                      </span>
+                      <span
+                        className={`ml-auto shrink-0 text-xs ${
+                          d.verdict === "lost"
+                            ? "text-lost"
+                            : d.verdict === "survived"
+                              ? "text-survived"
+                              : "text-muted"
+                        }`}
+                      >
+                        {/* Status is never colour alone. */}
+                        {d.verdict === "lost"
+                          ? "✕ ruled lost"
+                          : d.verdict === "survived"
+                            ? "✓ ruled held"
+                            : "· awaiting a stranger"}
+                        {ruledIn !== null ? (
+                          <span className="text-muted"> in {ruledIn}s</span>
+                        ) : null}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              );
+            })
           )}
         </ul>
 

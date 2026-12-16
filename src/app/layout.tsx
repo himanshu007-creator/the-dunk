@@ -141,7 +141,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   {label}
                 </Link>
               ))}
-              {/* The act is always one click away, from any page. */}
+              {/* Both doors, from any page, at any scroll position.
+                  Judging is half the audience and an unjudged dunk is a dead
+                  dunk, so the bench cannot be something you have to go
+                  looking for — on a short phone the hero has room for the
+                  cup and one button, and this is where the other one goes. */}
+              <Link
+                href="/witness"
+                className="border border-edge px-3 py-1.5 text-muted transition-colors hover:border-tea hover:text-tea"
+              >
+                be the judge
+              </Link>
               <Link
                 href="/play"
                 className="border border-edge px-3 py-1.5 text-tea transition-colors hover:border-tea hover:bg-tea/10"

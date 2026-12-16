@@ -53,7 +53,14 @@ type Phase = "aiming" | "descending" | "soaking" | "lifting" | "sent";
  * fairground game rather than a form. Everything the machine does with the
  * result is hidden until somebody asks to see it.
  */
-export function DunkStage() {
+export function DunkStage({
+  /**
+   * Hero mode: the cup and the one control, nothing else. The hero's job is
+   * to get a hand on the thing in a single gesture; /play is where the
+   * customiser and the explaining live.
+   */
+  compact = false,
+}: { compact?: boolean } = {}) {
   const router = useRouter();
   const stage = useRef<HTMLDivElement>(null);
   usePress("button", stage);
@@ -323,7 +330,7 @@ export function DunkStage() {
 
   return (
     <div ref={stage} className="flex w-full flex-col items-center">
-      <div className="relative w-full max-w-[380px]">
+      <div className={`relative w-full ${compact ? "max-w-[232px]" : "max-w-[380px]"}`}>
         <Teacup
           biscuit={biscuit}
           tempC={tempC}
@@ -345,7 +352,7 @@ export function DunkStage() {
         type="button"
         onClick={phase === "aiming" ? lock : phase === "soaking" ? lift : undefined}
         disabled={!biscuit || phase === "descending" || busy}
-        className="mt-5 w-full max-w-sm touch-none select-none border-2 border-tea bg-tea/15 px-4 py-6 text-tea transition-colors hover:bg-tea/25 active:bg-tea/35 disabled:opacity-40"
+        className={`w-full max-w-sm touch-none select-none border-2 border-tea bg-tea/15 px-4 text-tea transition-colors hover:bg-tea/25 active:bg-tea/35 disabled:opacity-40 ${compact ? "mt-3 py-4" : "mt-5 py-6"}`}
       >
         <span className="block text-base tracking-[0.25em]">
           {!biscuit
@@ -364,7 +371,7 @@ export function DunkStage() {
         {biscuit && phase === "aiming" ? (
           <span
             data-depth-readout
-            className="mt-2 block font-mono text-4xl tabular-nums"
+            className={`mt-1 block font-mono tabular-nums ${compact ? "text-3xl" : "text-4xl"}`}
           >
             {depthMm.toFixed(1)} mm
           </span>
@@ -377,7 +384,10 @@ export function DunkStage() {
         ) : null}
       </button>
 
-      <p className="mt-3 min-h-10 max-w-sm text-center text-sm text-muted" aria-live="polite">
+      <p
+        className={`max-w-sm text-center text-sm text-muted ${compact ? "mt-2 min-h-6 text-xs" : "mt-3 min-h-10"}`}
+        aria-live="polite"
+      >
         {error ? (
           <span className="text-lost">{error}</span>
         ) : !biscuit ? (
@@ -413,7 +423,10 @@ export function DunkStage() {
         </div>
       ) : null}
 
-      {/* No thermometer. You get the steam, and that is the game. */}
+      {/* No thermometer. You get the steam, and that is the game. Hidden in
+          the hero, where the job is to get a hand on it in one gesture;
+          /play is where the explaining happens. */}
+      {compact ? null : (
       <div className="mt-8 w-full max-w-sm border-t border-line pt-6">
         <p className="label">How hot is it</p>
         <p className="mt-2 text-sm text-muted">
@@ -422,15 +435,18 @@ export function DunkStage() {
           soaks into a biscuit far quicker than it looks like it should.
         </p>
       </div>
+      )}
 
-      <CupCustomiser
-        cup={cup}
-        onChange={(next) => {
-          setCup(next);
-          saveCup(next);
-        }}
-        disabled={phase !== "aiming"}
-      />
+      {compact ? null : (
+        <CupCustomiser
+          cup={cup}
+          onChange={(next) => {
+            setCup(next);
+            saveCup(next);
+          }}
+          disabled={phase !== "aiming"}
+        />
+      )}
     </div>
   );
 }
