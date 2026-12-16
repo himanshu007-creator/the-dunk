@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useCallback, useId, useRef } from "react";
 import { MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { DEPTH_MAX_MM, DEPTH_MIN_MM, clampDepthMm, type Biscuit } from "@/lib/washburn";
 
@@ -200,6 +200,26 @@ export function Teacup({
   svgRef?: React.Ref<SVGSVGElement>;
 }) {
   const root = useRef<SVGSVGElement>(null);
+
+  /**
+   * Both refs, not one.
+   *
+   * This was `ref={svgRef ?? root}`, so whenever a parent passed svgRef --
+   * which the reveal does, to serialise the cup into the certificate -- this
+   * component's own root never attached. Every useGSAP here is scoped to
+   * root, so on the one page where the soak matters most the steam, the wet
+   * line, the darkening tea and the phase transitions were all silently
+   * doing nothing, and GSAP was saying so in the console.
+   */
+  const attach = useCallback(
+    (node: SVGSVGElement | null) => {
+      root.current = node;
+      if (typeof svgRef === "function") svgRef(node);
+      else if (svgRef) (svgRef as React.RefObject<SVGSVGElement | null>).current = node;
+    },
+    [svgRef]
+  );
+
   const heat = heatOf(tempC);
 
   const crumb = crumbOf(biscuit?.id ?? "digestive");
@@ -279,7 +299,12 @@ export function Teacup({
   // --- the tea darkens as the biscuit gives itself up to it ---------------
   useGSAP(
     () => {
-      gsap.to("[data-brew-stop]", {
+      // Query the node rather than hand GSAP a selector string: this is the
+      // only effect here that used one, and it was the only one warning
+      // "target not found" on pages where the cup mounts after the tween.
+      const stop = root.current?.querySelector("[data-brew-stop]");
+      if (!stop) return;
+      gsap.to(stop, {
         attr: { "stop-color": gsap.utils.interpolate("#a1601f", "#542d0d", Math.min(1, soak)) },
         duration: 0.3,
         ease: "none",
@@ -392,7 +417,7 @@ export function Teacup({
 
   return (
     <svg
-      ref={svgRef ?? root}
+      ref={attach}
       viewBox={`0 0 ${VIEWBOX.w} ${VIEWBOX.h}`}
       className={className}
       role="img"

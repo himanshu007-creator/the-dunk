@@ -136,6 +136,12 @@ export function Reveal({
           className="w-full max-w-[300px]"
         />
 
+        {/* No Lottie here. public/lottie/{held,lost}.json are both cups, and
+            this moment already has a better one: the live cup carries their
+            colour, their text, the real soak and the actually-broken biscuit.
+            Full size the animation simply repeated it; shrunk to a badge it
+            read as a stray glyph. A purpose-made asset that is not a cup
+            would earn its place; these two do not. */}
         <h2
           className={`display mt-2 text-center text-act ${
             predictedSurvival ? "text-survived" : "text-lost"
