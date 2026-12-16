@@ -1,4 +1,4 @@
-import { AUTHOR_HANDLE, SITE_HOST } from "@/lib/site";
+import { inngestDoc } from "@/lib/site";
 
 /**
  * The twelve, as the Apparatus performs them.
@@ -28,19 +28,10 @@ export type Rung = {
 
 /**
  * A documentation link, tagged so Inngest can see where the traffic came
- * from. The source is read from the deployment rather than hardcoded, so a
- * preview build does not claim to be the production site.
+ * from. The builder now lives in src/lib/site.ts, because the story page
+ * tags links to Nature and a British Standard by exactly the same rules.
  */
-const ref = (path: string, primitive: string) => {
-  const q = new URLSearchParams({
-    utm_source: SITE_HOST,
-    utm_medium: "referral",
-    utm_campaign: "12-days-of-workflows",
-    utm_content: AUTHOR_HANDLE,
-    utm_term: primitive,
-  });
-  return `https://www.inngest.com/docs/${path}?${q}`;
-};
+const ref = inngestDoc;
 
 export const TWELVE: Rung[] = [
   {

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BISCUITS, IMMERSION_MM, criticalSoakMm, safeDunkSeconds } from "@/lib/washburn";
-import { FAQ, SITE_URL } from "@/lib/site";
+import { FAQ, SITE_URL, outbound } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "The physics of dunking a biscuit",
@@ -116,11 +116,20 @@ export default function Physics() {
         <h2 className="display mt-14 text-2xl text-tea">Technique: what Fisher actually prescribed</h2>
         <p className="mt-4 text-sm leading-relaxed">
           Len Fisher, then at the University of Bristol, received the 1999 Ig
-          Nobel Prize in Physics for applying this to biscuits; the work appeared
-          in <cite>Nature</cite> as &ldquo;Physics takes the biscuit&rdquo;. His
-          prescription was about geometry, not timing: grip the biscuit by its
-          edge and enter the tea at a shallow angle, so the lower face wets and
-          the upper face stays dry.
+          Nobel Prize in Physics &ldquo;for calculating the optimal way to dunk
+          a biscuit&rdquo;. The work itself was never published as a paper: it
+          was a project funded by a biscuit manufacturer and announced at a
+          press conference, and it has never been peer-reviewed. What appeared
+          in <cite>Nature</cite> under the title &ldquo;Physics takes the
+          biscuit&rdquo; is Fisher&apos;s own column <em>about the resulting
+          media circus</em> — in which he notes that the press renamed
+          Washburn&apos;s 1921 equation after him, and that exactly one
+          journalist checked it before publishing.
+        </p>
+        <p className="mt-4 text-sm leading-relaxed">
+          His prescription was about geometry, not timing: grip the biscuit by
+          its edge and enter the tea at a shallow angle, so the lower face wets
+          and the upper face stays dry.
         </p>
         <p className="mt-4 text-sm leading-relaxed text-muted">
           In this model that is simply a smaller immersion depth — around 8 mm
@@ -176,11 +185,13 @@ export default function Physics() {
         <p className="mt-4 text-sm leading-relaxed">
           This matters more than the numbers, so it gets its own heading.{" "}
           <strong className="text-ink">
-            No published source states an optimal dunk time in seconds.
+            No peer-reviewed source states an optimal dunk time in seconds.
           </strong>{" "}
-          Figures of that kind circulate widely and are routinely attributed to
-          Fisher, but the attribution does not hold up. Every time on this site
-          is computed from the equations above, not quoted.
+          Figures of that kind circulate widely — three and a half to five
+          seconds, attributed to Fisher — but they trace back to a
+          manufacturer-funded project that was never published and to a column
+          about that project. Every time on this site is computed from the
+          equations above, not quoted.
         </p>
         <ul className="mt-5 space-y-3 text-sm leading-relaxed text-muted">
           <li>
@@ -224,7 +235,7 @@ export default function Physics() {
           <li>
             Fisher, L. &ldquo;Physics takes the biscuit.&rdquo;{" "}
             <cite>Nature</cite> 397, 469 (1999).{" "}
-            <a className="underline-draw text-tea" href="https://www.nature.com/articles/17203">
+            <a className="underline-draw text-tea" href={outbound("https://www.nature.com/articles/17203", "fisher-nature-column")}>
               nature.com/articles/17203
             </a>
           </li>
@@ -236,7 +247,7 @@ export default function Physics() {
             The implementation:{" "}
             <a
               className="underline-draw text-tea"
-              href="https://github.com/himanshu007-creator/the-dunk/blob/main/src/lib/washburn.ts"
+              href={outbound("https://github.com/himanshu007-creator/the-dunk/blob/main/src/lib/washburn.ts", "washburn-source")}
             >
               src/lib/washburn.ts
             </a>

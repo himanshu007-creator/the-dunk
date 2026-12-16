@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
-import { DESCRIPTION, FAQ, KEYWORDS, SITE_NAME, SITE_URL, TAGLINE } from "@/lib/site";
+import { DESCRIPTION, FAQ, KEYWORDS, SITE_NAME, SITE_URL, TAGLINE, outbound } from "@/lib/site";
 
 const display = Instrument_Serif({
   subsets: ["latin"],
@@ -176,7 +176,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               Built for Inngest&apos;s 12 Days of [weird] Workflows ·{" "}
               <a
                 className="underline-draw text-tea"
-                href="https://github.com/himanshu007-creator/the-dunk"
+                href={outbound("https://github.com/himanshu007-creator/the-dunk", "footer-source")}
               >
                 source
               </a>{" "}

@@ -28,6 +28,35 @@ export const SITE_HOST = SITE_URL.replace(/^https?:\/\//, "");
 /** Whose entry this is. Used to attribute outbound documentation links. */
 export const AUTHOR_HANDLE = "himanshu007-creator";
 
+/**
+ * Every link that leaves this site, tagged so whoever receives the traffic
+ * can see where it came from.
+ *
+ * One builder rather than a hardcoded query string per link: the source is
+ * read from the deployment, so a preview build does not claim to be the
+ * production site, and `term` is the only thing a call site has to think
+ * about. Already-tagged URLs are left alone, and an existing query string is
+ * preserved rather than clobbered.
+ *
+ * This was `ref()` inside src/lib/twelve.ts and only ever tagged Inngest's
+ * documentation. The story page links to Nature, Crossref, the Ig Nobel and
+ * a British Standard, all of which deserve the same treatment.
+ */
+export function outbound(url: string, term: string): string {
+  const u = new URL(url);
+  if (u.searchParams.has("utm_source")) return u.toString();
+  u.searchParams.set("utm_source", SITE_HOST);
+  u.searchParams.set("utm_medium", "referral");
+  u.searchParams.set("utm_campaign", "12-days-of-workflows");
+  u.searchParams.set("utm_content", AUTHOR_HANDLE);
+  u.searchParams.set("utm_term", term);
+  return u.toString();
+}
+
+/** An Inngest documentation page, by path below /docs. */
+export const inngestDoc = (path: string, term: string) =>
+  outbound(`https://www.inngest.com/docs/${path}`, term);
+
 export const SITE_NAME = "THE DUNK";
 
 export const TAGLINE = "One biscuit. Twelve primitives. No second chances.";
