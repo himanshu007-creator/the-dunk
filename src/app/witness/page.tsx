@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Disclosure } from "@/components/disclosure";
 import Link from "next/link";
 import { Refresh } from "@/app/refresh";
+import { Replay } from "./replay";
 import { Verdict } from "./verdict";
 import { awaitingWitness, findingsForMany, reviewerAccuracy } from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
@@ -97,7 +98,33 @@ async function Queue() {
                   <p className="mt-1 text-xs text-muted">{biscuit.note}</p>
                 ) : null}
 
-                <p className="label mt-4">
+                {/* Watch what they actually did before reading what was
+                    measured. The replay is the act; the findings are the
+                    evidence; the verdict is yours. */}
+                <div className="mt-4 sm:flex sm:items-start sm:gap-5">
+                  <Replay
+                    biscuit={biscuit ?? null}
+                    tempC={d.teaTempC}
+                    depthMm={d.immersionMm ?? d.requestedDepthMm ?? 12}
+                    seconds={d.immersionSeconds ?? 1}
+                    cupColor={d.cupColor}
+                    cupText={d.cupText}
+                  />
+                  <p className="mt-3 flex-1 text-sm text-muted sm:mt-0">
+                    Their cup, their biscuit, lowered to{" "}
+                    <span className="tabular-nums text-tea">
+                      {(d.immersionMm ?? d.requestedDepthMm ?? 0).toFixed(0)} mm
+                    </span>{" "}
+                    and held for{" "}
+                    <span className="tabular-nums text-tea">
+                      {(d.immersionSeconds ?? 0).toFixed(1)} s
+                    </span>
+                    . How far the tea climbed into it is not shown — that is
+                    the part you are being asked to judge.
+                  </p>
+                </div>
+
+                <p className="label mt-5">
                   Panel findings — {findings.length} of 12, committed in{" "}
                   {d.ledgerWrites} write{d.ledgerWrites === 1 ? "" : "s"}
                 </p>

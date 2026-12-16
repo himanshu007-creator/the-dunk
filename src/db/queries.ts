@@ -52,6 +52,15 @@ export async function awaitingWitness(limit = 12) {
       measurements: dunks.measurements,
       ledgerWrites: dunks.ledgerWrites,
       createdAt: dunks.createdAt,
+
+      // Enough to replay the dunk as the dunker saw it: their cup, their
+      // biscuit, their depth, their clock. None of it reveals the outcome —
+      // how deep and how long are the evidence, not the verdict — and the
+      // physics (soakedMm, criticalMm, predictedSurvival) is still withheld.
+      cupColor: dunks.cupColor,
+      cupText: dunks.cupText,
+      immersionMm: dunks.immersionMm,
+      requestedDepthMm: dunks.requestedDepthMm,
     })
     .from(dunks)
     .where(and(eq(dunks.status, "awaiting-witness"), isNull(dunks.verdict)))
