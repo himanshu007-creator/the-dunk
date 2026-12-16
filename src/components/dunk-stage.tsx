@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { play } from "@/lib/sound";
 import { MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { usePress } from "@/lib/motion";
 import {
@@ -177,6 +178,7 @@ export function DunkStage({
 
   const startSoaking = useCallback(() => {
     enteredAt.current = performance.now();
+    play("plip"); // Entry. A bubble pinching off, so the pitch rises.
     setPhase("soaking");
     ticker.current = setInterval(
       () => setElapsed((performance.now() - enteredAt.current) / 1000),
@@ -229,6 +231,7 @@ export function DunkStage({
       Math.max(MIN_S, (performance.now() - enteredAt.current) / 1000)
     );
     setElapsed(seconds);
+    play("drip"); // Out again, heavier and wetter than it went in.
     setPhase("lifting");
 
     const root = stage.current;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { play } from "@/lib/sound";
 import { MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { Teacup } from "@/components/teacup";
 import { DEFAULT_CUP } from "@/components/teacup";
@@ -88,7 +89,10 @@ export function Reveal({
           { opacity: 1, y: 0, duration: 0.7, ease: "back.out(1.3)" },
           4.2
         )
-        .fromTo("[data-verdict-line]", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 5.0);
+        .fromTo("[data-verdict-line]", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 5.0)
+        // On the beat the word lands, not before. Decoration only: the
+        // verdict is in the heading either way, for anyone with sound off.
+        .call(() => play(predictedSurvival ? "held" : "broke"), undefined, 4.2);
     },
     { scope: root }
   );

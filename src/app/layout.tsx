@@ -1,3 +1,5 @@
+import { SoundToggle } from "@/components/sound-toggle";
+import { Splash } from "@/components/splash";
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, Instrument_Serif } from "next/font/google";
 import Link from "next/link";
@@ -158,6 +160,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               >
                 dunk one
               </Link>
+              {/* The way back in for anyone who dismissed the splash quietly,
+                  and the way out for anyone who did not. */}
+              <SoundToggle />
             </nav>
           </div>
         </header>
@@ -187,6 +192,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </p>
           </div>
         </footer>
+        <Splash />
       </body>
     </html>
   );
