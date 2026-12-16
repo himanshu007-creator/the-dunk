@@ -65,7 +65,7 @@ export const DESCRIPTION =
   "Dunk a biscuit in tea, over-engineered through all twelve Inngest durable " +
   "workflow primitives. Immersion times are derived from the Washburn equation " +
   "for capillary flow in porous media, after Len Fisher's Ig Nobel-winning work " +
-  "on biscuit dunking. A stranger rules on whether your biscuit survived — and " +
+  "on biscuit dunking. A stranger rules on whether your biscuit survived, and " +
   "the physics decides whether the stranger was right.";
 
 export const KEYWORDS = [
@@ -116,8 +116,8 @@ export const FAQ: { q: string; a: string }[] = [
     q: "Does a thicker biscuit survive dunking better than a wider one?",
     a:
       "Thickness helps; width does not. In the cantilever model the biscuit's width " +
-      "cancels out of the failure criterion entirely — it appears in both the bending " +
-      "load and the section modulus — so a wider biscuit is no safer. Thickness is the " +
+      "cancels out of the failure criterion entirely, appearing in both the bending " +
+      "load and the section modulus, so a wider biscuit is no safer. Thickness is the " +
       "only geometric property that protects you.",
   },
   {

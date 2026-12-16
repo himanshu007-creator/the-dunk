@@ -34,7 +34,7 @@ export default function WitnessPage() {
       </p>
       <p className="mt-3 text-sm text-muted">
         You are shown what was measured. You are not shown what the Apparatus
-        concluded — that would be telling. You can be wrong, and if you are, the
+        concluded. That would be telling. You can be wrong, and if you are, the
         person whose biscuit it was will be told exactly how wrong.
       </p>
 
@@ -49,7 +49,7 @@ export default function WitnessPage() {
           forty-eight hours, holding its place and costing nothing, waiting for
           a human verdict. Your ruling is the event it resumes on. It is then
           compared against the Washburn calculation and used to score the
-          experiment variant that produced the dunk — hours after that variant
+          experiment variant that produced the dunk, hours after that variant
           was chosen, which is the whole reason the run has to be durable.
         </p>
       </Disclosure>
@@ -145,7 +145,7 @@ async function Queue() {
                       <span className="tabular-nums text-tea">
                         {(d.immersionSeconds ?? 0).toFixed(1)} s
                       </span>
-                      . How far the tea climbed into it is not shown — that is
+                      . How far the tea climbed into it is not shown, because that is
                       the part you are being asked to judge.
                     </p>
                   </div>

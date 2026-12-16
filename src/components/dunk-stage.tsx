@@ -433,7 +433,7 @@ export function DunkStage({
       <div className="mt-8 w-full max-w-sm border-t border-line pt-6">
         <p className="label">How hot is it</p>
         <p className="mt-2 text-sm text-muted">
-          Nobody will tell you. Count the steam before you commit — more of it,
+          Nobody will tell you. Count the steam before you commit. More of it,
           brighter and faster, means hotter tea, and hot tea is thin tea that
           soaks into a biscuit far quicker than it looks like it should.
         </p>

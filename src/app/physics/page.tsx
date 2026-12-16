@@ -77,7 +77,7 @@ export default function Physics() {
         <p className="mt-4 text-lede text-muted" data-rise>
           It is not bad luck. It is a wetting front, a cantilever and a
           stopwatch, and all three can be calculated. Every immersion time this
-          site reports is computed from the equations below — never looked up.
+          site reports is computed from the equations below. None of it is looked up.
         </p>
       </Scene>
 
@@ -113,7 +113,7 @@ export default function Physics() {
           At the same ceremony, the Literature prize went to the British
           Standards Institution for{" "}
           <strong className="text-ink">BS 6008</strong>, a six-page
-          specification for making a cup of tea — milk in first, 65–80 °C,
+          specification for making a cup of tea: milk in first, 65–80 °C,
           brewed six minutes. It is now ISO 3103, and it is still in force.
           There is a British Standard behind the kettle on this site.
         </p>
@@ -176,15 +176,15 @@ export default function Physics() {
             a wider biscuit is no safer than a narrow one.
           </strong>{" "}
           Thickness <em>h</em> is the only geometry that protects you, and it
-          enters under a square root — doubling it buys about 41% more overhang,
+          enters under a square root, so doubling it buys about 41% more overhang,
           not twice as much.
         </p>
         <p className="mt-4 text-sm leading-relaxed text-muted" data-rise>
           Fisher&apos;s actual prescription was about geometry rather than
           timing: hold the biscuit by its edge and enter at a shallow angle, so
           the lower face wets while the upper face stays dry. In this model that
-          is simply a smaller immersion depth — about 8 mm for the Fisher grip
-          against 22 mm for a flat plunge — and it is worth roughly an order of
+          is simply a smaller immersion depth, about 8 mm for the Fisher grip
+          against 22 mm for a flat plunge, and it is worth roughly an order of
           magnitude in survival time. On his choice of biscuit he was blunt:{" "}
           <q className="text-ink">science demands chocolate.</q>
         </p>
@@ -201,7 +201,7 @@ export default function Physics() {
           <p className="mx-auto mt-4 max-w-md text-sm leading-relaxed text-muted">
             Pick a biscuit, judge the tea&apos;s temperature from the steam, aim
             your own depth and lift when your nerve goes. The Apparatus runs
-            every equation above on the real numbers — then parks for up to 48
+            every equation above on the real numbers, then parks for up to 48
             hours waiting for a stranger to rule on whether it held.
           </p>
           <a
@@ -334,8 +334,8 @@ export default function Physics() {
           <strong className="text-ink">
             No peer-reviewed source states an optimal dunk time in seconds.
           </strong>{" "}
-          Figures of that kind circulate widely — three and a half to five
-          seconds, attributed to Fisher — but they trace back to a
+          Figures of that kind circulate widely: three and a half to five
+          seconds, attributed to Fisher. They trace back to a
           manufacturer-funded project that was never published and to a column
           about that project. Every time on this site is computed from the
           equations above, not quoted.
@@ -348,7 +348,7 @@ export default function Physics() {
             <strong className="text-ink">Sound:</strong> the Washburn equation
             itself, the cancellation of width in the cantilever criterion, the
             viscosity and surface-tension values for water, and the direction of
-            every effect — hotter is worse, thicker is better, a coating helps.
+            every effect: hotter is worse, thicker is better, a coating helps.
           </li>
           <li>
             <strong className="text-ink">Estimated:</strong> each biscuit&apos;s
@@ -360,7 +360,7 @@ export default function Physics() {
           <li>
             <strong className="text-ink">Simplified:</strong> water properties
             are interpolated linearly over a seven-point table rather than from
-            the IAPWS correlations — under a percent of error across 20–100 °C,
+            the IAPWS correlations, under a percent of error across 20–100 °C,
             far below the uncertainty in the crumb. Tea is treated as water;
             milk and sugar are ignored.
           </li>
@@ -395,7 +395,7 @@ export default function Physics() {
           </li>
           <li>
             Fisher, L. &ldquo;Physics takes the biscuit.&rdquo;{" "}
-            <cite>Nature</cite> 397, 469 (1999) — a Comment column, not the
+            <cite>Nature</cite> 397, 469 (1999), a Comment column and not the
             study.{" "}
             <a
               className="underline-draw text-tea"

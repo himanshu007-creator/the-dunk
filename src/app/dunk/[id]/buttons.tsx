@@ -23,7 +23,7 @@ export function Interventions({ dunkId }: { dunkId: string }) {
       >
         <span className="block text-sm">Pull it out now</span>
         <span className="mt-1 block text-xs text-muted">
-          Stops the run. No verdict, no certificate — this dunk is abandoned.
+          Stops the run. No verdict, no certificate: this dunk is abandoned.
         </span>
       </button>
 

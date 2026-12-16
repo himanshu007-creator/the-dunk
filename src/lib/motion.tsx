@@ -145,13 +145,19 @@ export function usePress(
       if (!root) return;
       if (window.matchMedia(STILL).matches) return;
 
-      const squash = (e: Event, scale: number) => {
+      // Asymmetric on purpose: fast in, springy out. A press and release
+      // that share one duration and one ease is what reads as machine-made.
+      // 90ms down, 340ms up with ~4% overshoot; both sit inside the
+      // 100-400ms band that feedback has to land in to feel immediate.
+      // overwrite:"auto" or a fast double-tap stacks tweens on one element.
+      const down = (e: Event) => {
         const el = (e.target as HTMLElement | null)?.closest(selector);
-        if (el) gsap.to(el, { scale, duration: MOTION.micro, ease: MOTION.arrive });
+        if (el) gsap.to(el, { scale: 0.96, duration: 0.09, ease: "power2.out", overwrite: "auto" });
       };
-
-      const down = (e: Event) => squash(e, 0.97);
-      const up = (e: Event) => squash(e, 1);
+      const up = (e: Event) => {
+        const el = (e.target as HTMLElement | null)?.closest(selector);
+        if (el) gsap.to(el, { scale: 1, duration: 0.34, ease: "back.out(2.6)", overwrite: "auto" });
+      };
 
       root.addEventListener("pointerdown", down);
       root.addEventListener("pointerup", up);
