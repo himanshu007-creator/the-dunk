@@ -246,9 +246,13 @@ export function DunkStage() {
 
     void (async () => {
       try {
-        // Let the lift play out before the page changes under it. The dunk is
-        // the whole point of the page; cutting away mid-lift threw away the
-        // one moment the dunker came for.
+        // Let the lift play out before the page changes under it.
+        //
+        // The lift is ~1.0s including the settle, and the beat after it is
+        // the only moment the wet line is visible — while the biscuit is in
+        // the tea you cannot see how far the tea climbed, and by the next
+        // page the physics is still being computed. Cutting away at the top
+        // of the lift threw away the one thing the dunker came to see.
         const [id] = await Promise.all([
           requestDunk({
             biscuitId: biscuit.id,
@@ -258,7 +262,7 @@ export function DunkStage() {
             ...(cup.color ? { cupColor: cup.color } : {}),
             ...(cup.text ? { cupText: cup.text } : {}),
           }),
-          reduced ? Promise.resolve() : new Promise((r) => setTimeout(r, 1150)),
+          reduced ? Promise.resolve() : new Promise((r) => setTimeout(r, 1900)),
         ]);
         setPhase("sent");
         if (root && !reduced) {
@@ -302,9 +306,15 @@ export function DunkStage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [phase, lock, lift]);
 
-  const soak = biscuit
-    ? soakedMm(biscuit, tempC, Math.max(elapsed, 0.001), depthMm) / criticalSoakMm(biscuit)
-    : 0;
+  // Only once it is actually in the tea. This was computed in every phase,
+  // and because capillary rise goes as sqrt(t) the curve is steep near zero:
+  // the 1ms floor on `elapsed` was enough to show a biscuit as a third wet
+  // before it had touched anything.
+  const inTheTea = phase === "soaking" || phase === "lifting" || phase === "sent";
+  const soak =
+    biscuit && inTheTea
+      ? soakedMm(biscuit, tempC, Math.max(elapsed, 0.001), depthMm) / criticalSoakMm(biscuit)
+      : 0;
 
   const cupPhase: CupPhase =
     phase === "aiming" ? "ready" : phase === "soaking" ? "dunking" : "locked";

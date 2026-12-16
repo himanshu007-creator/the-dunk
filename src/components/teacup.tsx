@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useId, useRef } from "react";
 import { MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { DEPTH_MAX_MM, DEPTH_MIN_MM, clampDepthMm, type Biscuit } from "@/lib/washburn";
 
@@ -203,6 +203,20 @@ export function Teacup({
   const heat = heatOf(tempC);
 
   const crumb = crumbOf(biscuit?.id ?? "digestive");
+  // SVG ids are document-global: two cups on one page would silently share
+  // the first one's gradients, so every id this component defines is scoped.
+  const uid = useId().replace(/:/g, "");
+  const ids = {
+    glass: `glass-${uid}`,
+    brew: `brew-${uid}`,
+    soften: `soften-${uid}`,
+    clip: `inside-${uid}`,
+    wet: `wet-${uid}`,
+    damp: `damp-${uid}`,
+    soaked: `soaked-${uid}`,
+    dampEdge: `damp-edge-${uid}`,
+  };
+
   const rect = RECTANGULAR.has(biscuit?.id ?? "");
 
   // --- steam, continuous, retargeted whenever the kettle moves ------------
@@ -234,6 +248,32 @@ export function Teacup({
       });
     },
     { dependencies: [heat], scope: root }
+  );
+
+  // --- the wet line climbs the crumb --------------------------------------
+  //
+  // Driven by the live soak fraction, not by a timer, so what you see is the
+  // Washburn number. Two rules the physics insists on: it never goes back
+  // down, and the damp halo always leads the hard line.
+  const highWater = useRef(0);
+  useGSAP(
+    () => {
+      // Read inside the effect, which only ever runs on the client.
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const travel = BIS_BOT - BIS_TOP;
+      highWater.current = Math.max(highWater.current, Math.min(1.08, soak));
+      const risen = highWater.current * travel;
+      const targets = root.current?.querySelectorAll("[data-wet-level], [data-damp-level]");
+      if (!targets?.length) return;
+      gsap.to(targets, {
+        // The damp edge runs 7 units ahead of the soaked edge.
+        y: (i: number) => -(risen + i * 7),
+        duration: reduced ? 0 : 0.35,
+        ease: "none",
+        overwrite: true,
+      });
+    },
+    { dependencies: [soak, rect], scope: root }
   );
 
   // --- the tea darkens as the biscuit gives itself up to it ---------------
@@ -274,6 +314,18 @@ export function Teacup({
   const glassDark = shade(cupColor, -0.25);
   const guideY =
     guideMm != null ? TEA_Y + clampDepthMm(guideMm) * PX_PER_MM : null;
+
+  /** The biscuit's own outline, so the wet layers cannot drift from it. */
+  const shapeEl = (fill: string) =>
+    rect ? (
+      <rect x="130" y="79" width="60" height="42" rx="4" fill={fill} />
+    ) : (
+      <circle cx="160" cy="100" r={BISCUIT_R} fill={fill} />
+    );
+
+  /** Top and bottom of the crumb, which is how far the wet line can travel. */
+  const BIS_TOP = rect ? 79 : 74;
+  const BIS_BOT = rect ? 121 : 126;
 
   const Biscuit = () => (
     <>
@@ -317,6 +369,19 @@ export function Teacup({
             <circle cx="170" cy="103" r="1.6" />
             <circle cx="154" cy="109" r="1.6" />
           </g>
+
+          {/* Damp halo, then the soaked crumb, then uneven saturation. The
+              line only ever rises: a biscuit does not un-soak. */}
+          <g mask={`url(#${ids.damp})`} opacity="0.25">
+            {shapeEl(shade(crumb.body, -0.3))}
+          </g>
+          <g mask={`url(#${ids.wet})`}>
+            {shapeEl(`url(#${ids.soaked})`)}
+            <g fill="#2f1806" opacity="0.28">
+              <ellipse cx="150" cy="112" rx="11" ry="6" />
+              <ellipse cx="172" cy="118" rx="8" ry="4.5" />
+            </g>
+          </g>
         </>
       )}
     </>
@@ -338,27 +403,67 @@ export function Teacup({
       }
     >
       <defs>
-        <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0">
+        <linearGradient id={ids.glass} x1="0" y1="0" x2="1" y2="0">
           <stop offset="0" stopColor={glassDark} stopOpacity="0.72" />
           <stop offset="0.3" stopColor={glassLight} stopOpacity="0.34" />
           <stop offset="0.72" stopColor={cupColor} stopOpacity="0.3" />
           <stop offset="1" stopColor={glassDark} stopOpacity="0.78" />
         </linearGradient>
-        <linearGradient id="brew" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id={ids.brew} x1="0" y1="0" x2="0" y2="1">
           <stop data-brew-stop offset="0" stopColor="#a1601f" />
           <stop offset="1" stopColor="#3a2009" />
         </linearGradient>
-        <filter id="soften" x="-60%" y="-60%" width="220%" height="220%">
+        <filter id={ids.soften} x="-60%" y="-60%" width="220%" height="220%">
           <feGaussianBlur stdDeviation={1.5 + (1 - heat) * 2.4} />
         </filter>
         {/* Nothing the biscuit does may escape the inside of the glass. */}
-        <clipPath id="inside-the-glass">
+        <clipPath id={ids.clip}>
           <path d={GLASS_INNER} />
         </clipPath>
+
+        {/* ---- the wet line ------------------------------------------- *
+         * Tea climbing the crumb, driven by the live Washburn number.
+         *
+         * Three layers rather than two gradient stops, because the boundary
+         * has to be irregular (wicking is uneven, and a dead-straight
+         * waterline is the tell), because there are genuinely three zones —
+         * soaked, damp, dry — and because moving a <g> is a transform while
+         * animating a <stop offset> rewrites the paint server every frame.
+         *
+         * maskUnits="userSpaceOnUse" with an explicit generous box: the
+         * default mask region is the bbox plus 10%, and the level travels
+         * well outside that.                                              */}
+        <mask id={ids.wet} maskUnits="userSpaceOnUse" x="100" y="20" width="120" height="200">
+          <g data-wet-level>
+            <path
+              d="M 100 126 C 112 123.4 124 128.4 136 125.2 C 148 122.2 162 127.6 174 124.6 C 186 122 196 126.4 220 124.8 L 220 220 L 100 220 Z"
+              fill="#fff"
+            />
+          </g>
+        </mask>
+
+        {/* The damp halo runs a few units ahead of the hard line. */}
+        {/* Parked so that at rest, with the 7-unit lead applied, the opaque
+            edge sits just BELOW the crumb: a dry biscuit shows nothing. */}
+        <linearGradient id={ids.dampEdge} gradientUnits="userSpaceOnUse" x1="0" y1="119" x2="0" y2="135">
+          <stop offset="0" stopColor="#fff" stopOpacity="0" />
+          <stop offset="1" stopColor="#fff" stopOpacity="1" />
+        </linearGradient>
+        <mask id={ids.damp} maskUnits="userSpaceOnUse" x="100" y="20" width="120" height="200">
+          <g data-damp-level>
+            <rect x="100" y="20" width="120" height="200" fill={`url(#${ids.dampEdge})`} />
+          </g>
+        </mask>
+
+        {/* Darkest at the bottom: that edge has been under longest. */}
+        <linearGradient id={ids.soaked} gradientUnits="userSpaceOnUse" x1="0" y1="74" x2="0" y2="126">
+          <stop offset="0" stopColor={shade(crumb.body, -0.42)} />
+          <stop offset="1" stopColor={shade(crumb.body, -0.68)} />
+        </linearGradient>
       </defs>
 
       {/* Steam, behind the glass. Five wisps; how many you see is the reading. */}
-      <g filter="url(#soften)">
+      <g filter={`url(#${ids.soften})`}>
         {[0, 1, 2, 3, 4].map((i) => {
           const x = 128 + i * 16;
           return (
@@ -392,8 +497,8 @@ export function Teacup({
       />
 
       {/* The tea itself, a visible column, so depth means something. */}
-      <g clipPath="url(#inside-the-glass)">
-        <rect x="70" y={TEA_Y} width="180" height={TEA_FLOOR - TEA_Y + 20} fill="url(#brew)" />
+      <g clipPath={`url(#${ids.clip})`}>
+        <rect x="70" y={TEA_Y} width="180" height={TEA_FLOOR - TEA_Y + 20} fill={`url(#${ids.brew})`} />
 
         {/* Where the biscuit ends up if you stop the hand right now.
             The swing moves these two nodes directly, sixty times a second,
@@ -562,7 +667,7 @@ export function Teacup({
       {!showArm && biscuit ? <Biscuit /> : null}
 
       {/* The glass in front: a tint, not a wall. */}
-      <path d={GLASS} fill="url(#glass)" />
+      <path d={GLASS} fill={`url(#${ids.glass})`} />
       <path
         d="M 92 162 L 112 258"
         stroke="#ffffff"
