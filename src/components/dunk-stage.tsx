@@ -9,8 +9,10 @@ import {
   LIFTED_ROTATION,
   SWING,
   Teacup,
+  VIEWBOX,
   depthAtRotation,
   guideYFor,
+  mmAtGuideY,
   rotationForDepth,
   type CupPhase,
 } from "@/components/teacup";
@@ -201,6 +203,22 @@ export function DunkStage({
     { dependencies: [biscuit?.id, reduced, phase], scope: stage }
   );
 
+  /**
+   * Put the hand where this depth says, immediately.
+   *
+   * Shared by the drag and by the committed descent. The swing does not use
+   * it: that runs sixty times a second and has its own quickSetter.
+   */
+  const placeArm = useCallback((mm: number) => {
+    const root = stage.current;
+    const arm = root?.querySelector("[data-arm]");
+    if (!arm) return;
+    const r = rotationForDepth(mm);
+    gsap.set(arm, { rotation: r });
+    const wrists = root?.querySelectorAll("[data-wrist]");
+    if (wrists?.length) gsap.set(wrists, { rotation: -r });
+  }, []);
+
   const startSoaking = useCallback(() => {
     enteredAt.current = performance.now();
     play("plip"); // Entry. A bubble pinching off, so the pitch rises.
@@ -225,7 +243,7 @@ export function DunkStage({
     const root = stage.current;
     const arm = root?.querySelector("[data-arm]");
     const wrists = root?.querySelectorAll("[data-wrist]");
-    if (!arm || reduced) {
+    if (!arm) {
       startSoaking();
       return;
     }
@@ -234,17 +252,98 @@ export function DunkStage({
     // a symmetric bell-shaped velocity profile with zero velocity AND zero
     // acceleration at both ends. The wrist trails the forearm by ~70ms,
     // because nothing in a limb moves in phase.
+    //
+    // Reduced motion gets the same move, shorter and linear, and without the
+    // wrist lag. It used to get no move at all -- `|| reduced` here returned
+    // before the hand was touched, so the clock ran and the wet line climbed
+    // while the biscuit hung sixty-one pixels above the tea. A biscuit going
+    // into tea is not decoration on this page; it is the page. What reduced
+    // motion is owed is the absence of flourish, not the absence of the act.
     const target = rotationForDepth(mm);
     const tl = gsap.timeline({ onComplete: startSoaking });
-    tl.to(arm, { rotation: target, duration: 0.8, ease: MOTION.reach }, 0);
+    tl.to(
+      arm,
+      {
+        rotation: target,
+        duration: reduced ? 0.3 : 0.8,
+        ease: reduced ? "none" : MOTION.reach,
+      },
+      0
+    );
     if (wrists?.length) {
       tl.to(
         wrists,
-        { rotation: -target, duration: 0.85, ease: MOTION.reach },
-        MOTION.wristLag
+        {
+          rotation: -target,
+          duration: reduced ? 0.3 : 0.85,
+          ease: reduced ? "none" : MOTION.reach,
+        },
+        reduced ? 0 : MOTION.wristLag
       );
     }
   }, [phase, biscuit, reduced, depthMm, startSoaking]);
+
+  /* --- the drag ----------------------------------------------------------
+   *
+   * With the swing switched off there still has to be a way to choose a
+   * depth, and the range input that used to do it was the wrong one: an
+   * abstract slider at the bottom of the page says nothing about the cup it
+   * is aiming into, and the hand never moved, so the biscuit soaked in
+   * mid-air sixty-one pixels above the tea.
+   *
+   * So the biscuit is the control. Press it, pull it down, and it goes into
+   * the tea under your finger at one finger pixel to one biscuit pixel --
+   * the only honest ratio, since the biscuit really can only travel sixty-six
+   * user units from the surface to the bottom of the glass. Let go and that
+   * is your dunk.
+   *
+   * No loop, no oscillation, nothing that moves unless a finger moves it,
+   * which is what reduced motion is actually asking for.
+   */
+  const drag = useRef<{ startY: number; startMm: number; k: number; moved: boolean } | null>(null);
+
+  const onGripDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (phase !== "aiming" || !biscuit) return;
+    const svg = stage.current?.querySelector("svg");
+    if (!svg) return;
+    // The SVG scales with the column, so a pixel of finger is only worth a
+    // fixed number of user units once you have measured the thing on screen.
+    const k = svg.getBoundingClientRect().height / VIEWBOX.h;
+    if (!k) return;
+    drag.current = { startY: e.clientY, startMm: depthMm, k, moved: false };
+    // Capture, or the drag dies the moment the biscuit moves out from under
+    // the grip -- which it does immediately, because that is the point.
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const onGripMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    // Three pixels of slop, so a thumb that rolls slightly on a tap is
+    // still a tap.
+    if (Math.abs(e.clientY - d.startY) > 3) d.moved = true;
+    if (!d.moved) return;
+    const mm = mmAtGuideY(guideYFor(d.startMm) + (e.clientY - d.startY) / d.k);
+    setDepthMm(mm);
+    placeArm(mm);
+  };
+
+  const onGripUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) return;
+    drag.current = null;
+    if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (phase !== "aiming" || !biscuit) return;
+    // Let go and it is in. After a real drag the biscuit is already at
+    // depth, so there is no descent left to play and the clock starts here,
+    // which is what the copy promises. A press that never moved is a tap on
+    // the biscuit, and a tap has to lower it first -- otherwise it soaks in
+    // mid-air, which is the whole bug this replaced.
+    if (d.moved) startSoaking();
+    else lock();
+  };
 
   /** Tap two: lift it out, and live with whatever that was. */
   const lift = useCallback(() => {
@@ -262,21 +361,36 @@ export function DunkStage({
     const root = stage.current;
     const arm = root?.querySelector("[data-arm]");
     const wrists = root?.querySelectorAll("[data-wrist]");
-    if (arm && !reduced) {
+    if (arm) {
       const tl = gsap.timeline();
-      tl.to(arm, { rotation: LIFTED_ROTATION, duration: 0.62, ease: MOTION.reach }, 0);
+      tl.to(
+        arm,
+        {
+          rotation: LIFTED_ROTATION,
+          duration: reduced ? 0.3 : 0.62,
+          ease: reduced ? "none" : MOTION.reach,
+        },
+        0
+      );
       if (wrists?.length) {
         tl.to(
           wrists,
-          { rotation: -LIFTED_ROTATION, duration: 0.66, ease: MOTION.reach },
-          MOTION.wristLag
+          {
+            rotation: -LIFTED_ROTATION,
+            duration: reduced ? 0.3 : 0.66,
+            ease: reduced ? "none" : MOTION.reach,
+          },
+          reduced ? 0 : MOTION.wristLag
         );
       }
-      // The corrective submovement. A real arm arrives in two parts: a
-      // ballistic reach and a small settle, and without the second one the
-      // stop reads as a keyframe.
-      tl.to(arm, { rotation: LIFTED_ROTATION - 0.35, duration: 0.18, ease: "power1.inOut" });
-      tl.to(arm, { rotation: LIFTED_ROTATION, duration: 0.22, ease: "power1.inOut" });
+      if (!reduced) {
+        // The corrective submovement. A real arm arrives in two parts: a
+        // ballistic reach and a small settle, and without the second one the
+        // stop reads as a keyframe. This one IS a flourish, so reduced
+        // motion does without it -- it comes out of the tea and stops.
+        tl.to(arm, { rotation: LIFTED_ROTATION - 0.35, duration: 0.18, ease: "power1.inOut" });
+        tl.to(arm, { rotation: LIFTED_ROTATION, duration: 0.22, ease: "power1.inOut" });
+      }
     }
 
     void (async () => {
@@ -297,7 +411,10 @@ export function DunkStage({
             ...(cup.color ? { cupColor: cup.color } : {}),
             ...(cup.text ? { cupText: cup.text } : {}),
           }),
-          reduced ? Promise.resolve() : new Promise((r) => setTimeout(r, 1900)),
+          // Both modes wait now. The beat exists so the wet line can be
+          // read, and that is worth the same to everybody; it used to be
+          // skipped under reduced motion only because nothing moved.
+          new Promise((r) => setTimeout(r, 1900)),
         ]);
         // This browser sent it, so this browser does not get to rule on it.
         rememberMine(id);
@@ -404,14 +521,64 @@ export function DunkStage({
           phase={cupPhase}
           soak={soak}
           showArm
-          guideMm={phase === "aiming" && !reduced ? depthMm : null}
+          // In both modes. Withholding it under reduced motion was the
+          // other half of the problem: the depth control had no visible
+          // connection to the cup it was aiming into.
+          guideMm={phase === "aiming" ? depthMm : null}
           timerSeconds={phase === "soaking" || phase === "lifting" ? elapsed : null}
           cupColor={cup.color}
           cupText={cup.text}
           className="w-full select-none"
         />
+
+        {/* The grab area over the biscuit's resting place, in percentages of
+            the 320x340 viewBox so it tracks the drawing at any width.
+            Deliberately NOT the whole cup: touch-action:none is what stops
+            the browser stealing a downward drag to scroll the page, and on a
+            350px sticky cup that would leave a phone with nowhere left to
+            scroll. The top of the cup grabs; the rest of it scrolls. */}
+        {reduced && biscuit && phase === "aiming" ? (
+          <div
+            onPointerDown={onGripDown}
+            onPointerMove={onGripMove}
+            onPointerUp={onGripUp}
+            onPointerCancel={onGripUp}
+            className="absolute left-[25%] top-[8%] h-[38%] w-[50%] cursor-grab touch-none active:cursor-grabbing"
+            aria-hidden
+          />
+        ) : null}
       </div>
       </div>
+
+      {/* The depth, for anyone not using the drag.
+          Above the button, because you choose the depth and then you commit,
+          and it used to sit below both the button and the explaining -- so
+          you met the thing that ends the decision before the thing that
+          makes it. It is also the keyboard path to a depth, and the
+          single-pointer alternative to the drag that WCAG 2.5.7 asks for,
+          which is why dragging did not replace it. Both write the same
+          number, so the slider, the guide line on the cup and the readout on
+          the button cannot disagree. */}
+      {reduced && phase === "aiming" ? (
+        <div className="mt-5 w-full max-w-sm">
+          <div className="flex items-baseline justify-between">
+            <label className="label" htmlFor="depth">
+              How deep, exactly
+            </label>
+            <span className="text-sm text-tea">{depthMm.toFixed(1)} mm</span>
+          </div>
+          <input
+            id="depth"
+            type="range"
+            min={DEPTH_MIN_MM}
+            max={DEPTH_MAX_MM}
+            step={0.5}
+            value={depthMm}
+            onChange={(e) => setDepthMm(Number(e.target.value))}
+            className="mt-3"
+          />
+        </div>
+      ) : null}
 
       {/* One control, whose job changes with the state of the biscuit. The
           depth lives INSIDE it rather than in a caption underneath, because
@@ -447,7 +614,13 @@ export function DunkStage({
 
         {biscuit && (phase === "aiming" || phase === "soaking") ? (
           <span className="mt-2 block text-xs tracking-wide text-muted">
-            or press <kbd className="text-tea">Space</kbd>
+            {reduced && phase === "aiming" ? (
+              "or drag the biscuit in yourself"
+            ) : (
+              <>
+                or press <kbd className="text-tea">Space</kbd>
+              </>
+            )}
           </span>
         ) : null}
       </button>
@@ -461,35 +634,15 @@ export function DunkStage({
         ) : !biscuit ? (
           <span className="steeping">The Apparatus is choosing a biscuit for you.</span>
         ) : phase === "aiming" ? (
-          "The hand is swinging. Tap when it is as deep as you dare."
+          reduced
+            ? "Drag the biscuit down into the tea. The clock starts the moment you let go."
+            : "The hand is swinging. Tap when it is as deep as you dare."
         ) : phase === "soaking" ? (
           "It is in the tea. Every moment costs it something."
         ) : (
           "Done. Nothing can be adjusted now."
         )}
       </p>
-
-      {/* Reduced motion gets the same two decisions without the swing. */}
-      {reduced && phase === "aiming" ? (
-        <div className="mt-5 w-full max-w-sm">
-          <div className="flex items-baseline justify-between">
-            <label className="label" htmlFor="depth">
-              How deep
-            </label>
-            <span className="text-sm text-tea">{depthMm.toFixed(1)} mm</span>
-          </div>
-          <input
-            id="depth"
-            type="range"
-            min={DEPTH_MIN_MM}
-            max={DEPTH_MAX_MM}
-            step={0.5}
-            value={depthMm}
-            onChange={(e) => setDepthMm(Number(e.target.value))}
-            className="mt-3"
-          />
-        </div>
-      ) : null}
 
       {/* No thermometer. You get the steam, and that is the game. Hidden in
           the hero, where the job is to get a hand on it in one gesture;

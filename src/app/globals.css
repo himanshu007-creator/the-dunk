@@ -502,6 +502,14 @@ input[type="range"]::-moz-range-thumb {
 }
 .steeping { animation: steep 1.6s ease-in-out infinite; }
 
+/* The phone menu, dropping from under the bar. The global reduced-motion
+   block above already collapses this to nothing. */
+@keyframes menu-drop {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: none; }
+}
+.menu-drop { animation: menu-drop 0.18s var(--ease-arrive) both; }
+
 /* Links that draw their own underline. */
 @utility underline-draw {
   background-image: linear-gradient(var(--color-tea), var(--color-tea));

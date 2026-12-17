@@ -3,9 +3,9 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import { GitHubLink, StarCount } from "@/components/github-link";
 import { Interactions } from "@/components/interactions";
-import { SoundToggle } from "@/components/sound-toggle";
+import { SiteNav } from "@/components/nav";
 import { Splash } from "@/components/splash";
-import { ThemeBoot, ThemeToggle } from "@/components/theme";
+import { ThemeBoot } from "@/components/theme";
 import type { Metadata, Viewport } from "next";
 import { Fraunces, Martian_Mono } from "next/font/google";
 import localFont from "next/font/local";
@@ -157,42 +157,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
 
         <header className="fixed inset-x-0 top-0 z-40 border-b border-line bg-void/80 backdrop-blur-md">
-          <div
-            className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-3"
-            style={{ paddingLeft: "max(1.25rem, env(safe-area-inset-left))", paddingRight: "max(1.25rem, env(safe-area-inset-right))" }}
-          >
-            <Link href="/" className="display text-lg tracking-tight text-tea">
-              The Dunk
-            </Link>
-
-            <nav className="flex items-center gap-3 text-xs sm:gap-5">
-              {NAV.map(([href, label]) => (
-                <Link key={href} href={href} className="underline-draw hidden text-muted hover:text-ink sm:inline">
-                  {label}
-                </Link>
-              ))}
-              {/* Both doors, from any page, at any scroll position.
-                  Judging is half the audience and an unjudged dunk is a dead
-                  dunk, so the bench cannot be something you have to go
-                  looking for — on a short phone the hero has room for the
-                  cup and one button, and this is where the other one goes. */}
-              <Link
-                href="/witness"
-                className="border border-edge px-3 py-1.5 text-muted transition-colors hover:border-tea hover:text-tea"
-              >
-                be the judge
-              </Link>
-              <Link
-                href="/play"
-                className="border border-edge px-3 py-1.5 text-tea transition-colors hover:border-tea hover:bg-tea/10"
-              >
-                dunk one
-              </Link>
-              {/* The source, since the rules require it public and half the
-                  people who like this will want to read it. The count streams
-                  in behind its own boundary -- the header must not wait on
-                  github.com, and if that request never lands the link is
-                  simply a link. */}
+          <SiteNav
+            links={NAV}
+            github={
               <GitHubLink
                 count={
                   <Suspense fallback={null}>
@@ -200,12 +167,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                   </Suspense>
                 }
               />
-              {/* The way back in for anyone who dismissed the splash quietly,
-                  and the way out for anyone who did not. */}
-              <ThemeToggle />
-              <SoundToggle />
-            </nav>
-          </div>
+            }
+            githubMenu={<GitHubLink />}
+          />
         </header>
 
         <div id="main">{children}</div>

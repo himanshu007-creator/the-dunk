@@ -159,8 +159,12 @@ export function Morph() {
 
       {/* Figure left, schedule right. The figure sticks; the schedule is
           what you scroll, so no empty distance is reserved anywhere. */}
-      <div className="wide mt-10 grid gap-10 md:grid-cols-[minmax(0,22rem)_1fr] md:gap-14">
-        <div className="md:sticky md:top-24 md:self-start">
+      <div className="wide mt-10 grid min-w-0 gap-10 md:grid-cols-[minmax(0,22rem)_1fr] md:gap-14">
+        {/* min-w-0 on both columns. A grid item's automatic minimum is its
+            min-content, and the schedule's rows set a floor of about 306px:
+            at 320 that pushed this `wide` column to a right edge of 358 and
+            gave the landing page a horizontal scrollbar on a 320px phone. */}
+        <div className="min-w-0 md:sticky md:top-24 md:self-start">
           <div className="plate flex aspect-square items-center justify-center p-8">
             <svg
               viewBox={`0 0 ${SHAPE_BOX} ${SHAPE_BOX}`}
@@ -197,7 +201,7 @@ export function Morph() {
 
         {/* The schedule. Real numbers from src/lib/washburn.ts, which is the
             same table the physics reads at run time. */}
-        <ol className="tnum text-small">
+        <ol className="tnum min-w-0 text-small">
           {BISCUITS.map((b, i) => (
             <li
               key={b.id}

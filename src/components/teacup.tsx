@@ -49,6 +49,11 @@ const PX_PER_MM = 3;
  *  move the line itself, frame by frame, without a React render. */
 export const guideYFor = (mm: number) => TEA_Y + clampDepthMm(mm) * PX_PER_MM;
 
+/** The depth whose guide line sits at this height: the inverse of guideYFor.
+ *  The drag needs to turn a finger into a depth, and the geometry that owns
+ *  PX_PER_MM should be the thing that answers. */
+export const mmAtGuideY = (y: number) => clampDepthMm((y - TEA_Y) / PX_PER_MM);
+
 /**
  * Where the aiming swing starts and ends.
  *
@@ -530,16 +535,21 @@ export function Teacup({
             rather than re-rendering the whole cup for a number. */}
         {guideY != null ? (
           <>
+            {/* Porcelain, not tea. The guide is drawn ON the tea, and the
+                tea colour against the brew is brown on brown: the line was
+                there and you could not see it, which stopped mattering the
+                moment it became the thing you aim by. --art-paper is the
+                one token guaranteed to oppose the brew in both themes. */}
             <line
               data-guide-line
               x1="78"
               y1={guideY}
               x2="242"
               y2={guideY}
-              stroke="var(--color-tea)"
-              strokeWidth="1.6"
+              stroke="var(--art-paper)"
+              strokeWidth="1.8"
               strokeDasharray="6 5"
-              opacity="0.9"
+              opacity="0.95"
             />
             {/* Below the line, not above: at a shallow depth the line sits
                 right under the surface, and anything above it disappears
@@ -550,10 +560,10 @@ export function Teacup({
               x="106"
               y={guideY + 15}
               textAnchor="start"
-              fill="var(--color-tea)"
+              fill="var(--art-paper)"
               fontSize="13"
               fontFamily={MONO}
-              opacity="0.9"
+              opacity="0.95"
             >
               {clampDepthMm(guideMm ?? 0).toFixed(0)} mm
             </text>
