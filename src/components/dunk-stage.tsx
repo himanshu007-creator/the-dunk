@@ -87,6 +87,30 @@ export function DunkStage({
     setCup(loadCup());
   }, []);
 
+  // Coming back to the bench, and the reason /play looked dead.
+  //
+  // A successful dunk ends by fading this whole stage out -- `gsap.to(root,
+  // { autoAlpha: 0 })` -- and then navigating to /dunk/[id]. autoAlpha
+  // writes `opacity: 0; visibility: hidden` as INLINE STYLE on the root, and
+  // nothing ever took it off again.
+  //
+  // React 19 keeps the previous route's tree mounted and hidden so it can
+  // come back instantly, which is exactly what it should do. But coming back
+  // meant coming back to the node that fade had left invisible, still
+  // carrying `phase === "sent"`, so the button had no onClick and was
+  // disabled. The page heading sits outside this root and kept rendering,
+  // which is why the report was "empty screen, I just see the text".
+  //
+  // So undo both on the way in, every time this is shown and not only on
+  // first mount. Guarded on "sent" so a dunk that is genuinely in flight is
+  // never reset out from under the dunker mid-soak.
+  useEffect(() => {
+    if (stage.current) gsap.set(stage.current, { autoAlpha: 1 });
+    setPhase((p) => (p === "sent" ? "aiming" : p));
+    setError(null);
+    setElapsed((e) => (e === 0 ? e : 0));
+  }, []);
+
   // The Apparatus provides the biscuit and pours the tea. Both are chosen
   // after mount so the server and the client cannot disagree, and the pause
   // reads as the machine deciding rather than as a slow page.
@@ -345,12 +369,34 @@ export function DunkStage({
 
   return (
     <div ref={stage} className="flex w-full flex-col items-center">
+      {/* The sticky band is full width and the cup is centred inside it.
+          Backing only the cup's own box left the prose behind it sticking
+          out down both sides as clipped half-letters, which reads as a
+          rendering fault rather than as a pinned cup. */}
+      <div
+        className={
+          compact ? "contents" : "sticky top-2 z-10 flex w-full justify-center bg-void pb-2 pt-2"
+        }
+      >
       <div
         // Capped by height, not width. The viewBox is 320x340, so the drawing
         // is taller than it is wide and a width cap alone pushes the control
         // below the fold on any laptop. 39dvh of width is about 42dvh of
         // drawing, which leaves the thing you press on the same screen.
-        className={`relative w-full ${compact ? "max-w-[232px]" : "max-w-[min(380px,39dvh)]"}`}
+        // Sticky on /play, and this is the whole of the cup-and-customiser
+        // fix. The customiser lives at the bottom of a tall single column,
+        // so typing your name onto the cup meant typing it onto something
+        // that had scrolled off the top of the screen -- you only found out
+        // what it looked like by scrolling back up. Pinning the cup means
+        // the text, the colour and the steam are all still in front of you
+        // while you change them. Opaque, because the cup is a transparent
+        // SVG and the page scrolls underneath it.
+        //
+        // Not in the hero: there the cup IS the page, and nothing scrolls
+        // past it to need pinning.
+        className={`relative w-full ${
+          compact ? "max-w-[232px]" : "max-w-[min(380px,39dvh)]"
+        }`}
       >
         <Teacup
           biscuit={biscuit}
@@ -364,6 +410,7 @@ export function DunkStage({
           cupText={cup.text}
           className="w-full select-none"
         />
+      </div>
       </div>
 
       {/* One control, whose job changes with the state of the biscuit. The

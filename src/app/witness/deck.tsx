@@ -271,7 +271,13 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
 
   return (
     <div className="mt-6">
-      <Refresh everyMs={6000} stop={dragging || pending !== null || sending} />
+      {/* Two seconds, not six. A dunk now reaches the bench about twenty
+          seconds after it is thrown, so a six-second poll was the slowest
+          part of the whole pipeline from the judge's side. Refresh pauses
+          itself mid-drag and while a ruling is in flight, and it catches up
+          the instant the tab comes back, so the faster cadence costs a
+          request only while somebody is actually looking at the bench. */}
+      <Refresh everyMs={2000} stop={dragging || pending !== null || sending} />
 
       {/* Rendered always and starting empty. A live region injected with its
           content already in it is the single commonest reason one never

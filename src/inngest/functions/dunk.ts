@@ -1,5 +1,5 @@
 import { NonRetriableError, experiment } from "inngest";
-import { eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { inngest } from "../client";
 import { db, dunks } from "@/db";
 import { recordStage } from "@/db/queries";
@@ -10,6 +10,9 @@ import {
 import { apparatusChannel, dunkChannel } from "../channels";
 import { capillaryService } from "./capillary-service";
 import { SEATS, bench } from "@/inngest/flow-control";
+import {
+  CONNOISSEUR, CONNOISSEUR_AFTER, connoisseurRemark, connoisseurVerdict,
+} from "@/lib/connoisseur";
 import {
   SLIP_FACTOR, assessDunk, biscuitById, clampDepthMm, safeDunkSeconds,
 } from "@/lib/washburn";
@@ -125,49 +128,14 @@ export const dunk = inngest.createFunction(
     });
 
     // ---------------------------------------------------------------------
-    // DAY 9 — fan-out. Twelve properties, twelve independent runs, one
-    // sendEvent. None of them can answer the question on its own.
-    // ---------------------------------------------------------------------
-    await ping(3, "step.invoke", "capillary-measured", `Capillary front measured after ${capillary.attemptsTaken} attempt(s). Carries ${capillary.criticalMm.toFixed(1)} mm of soaked overhang.`);
-    await ping(9, "fan-out", "panel-summoned", `Summoning ${ASSAY_PROPERTIES.length} assay panellists. None of them can answer the question alone.`);
-
-    await step.sendEvent(
-      "summon-the-panel",
-      ASSAY_PROPERTIES.map((property) =>
-        assayRequested.create({
-          dunkId, property, biscuitId, teaTempC,
-          doctrine: "fisher", immersionMm: aimedMm,
-        })
-      )
-    );
-
-    // ---------------------------------------------------------------------
-    // DAY 4 (i) — waitForEvent. Fan-in: the Crumb Ledger reports when the
-    // panel has finished, because fan-out cannot report anything itself.
-    // ---------------------------------------------------------------------
-    await ping(4, "step.waitForEvent", "awaiting-panel", "Awaiting the panel. Fan-out cannot report anything itself, so the Ledger will.");
-
-    const panel = await step.waitForEvent("await-the-panel", {
-      event: assayComplete,
-      match: "data.dunkId",
-      timeout: "10m",
-    });
-
-    if (!panel) {
-      throw new NonRetriableError(
-        "The Assay Panel did not report within ten minutes. The tea is cold and the panel has gone home."
-      );
-    }
-
-    // ---------------------------------------------------------------------
     // DAY 12 — group.experiment. Fisher's prescribed technique against the
     // reckless vertical plunge. Both variants call a step, as required.
     //
     // "We changed the prompt. Is it actually better?" Here the thing we
     // changed is a grip, and the question is genuinely open: the answer is
-    // a human verdict that will not arrive for hours.
+    // a verdict that will not arrive until a stranger turns up.
     // ---------------------------------------------------------------------
-    await ping(11, "batchEvents", "ledger-reported", `${panel.data.measurements} measurements committed in ${panel.data.ledgerWrites} ledger writes.`);
+    await ping(3, "step.invoke", "capillary-measured", `Capillary front measured after ${capillary.attemptsTaken} attempt(s). Carries ${capillary.criticalMm.toFixed(1)} mm of soaked overhang.`);
     await ping(12, "group.experiment", "doctrine-selection", `Lowering the hand. You aimed for ${aimedMm.toFixed(1)} mm; whether the Apparatus holds that depth is not up to you.`);
 
     const immerse = (hand: Hand) => async () => {
@@ -203,6 +171,22 @@ export const dunk = inngest.createFunction(
     // ---------------------------------------------------------------------
     const outcome = assessDunk(biscuit, teaTempC, immersion.immersionMm, immersion.seconds);
 
+    // ---------------------------------------------------------------------
+    // The biscuit goes on the bench HERE, and this line is the whole reason
+    // the order of this function changed.
+    //
+    // `awaitingWitness()` lists dunks by `status = 'awaiting-witness'`, so
+    // this write is the moment a dunk becomes visible to a judge. It used to
+    // sit after the twelve-property panel wait, which measured at 201s on
+    // average and 314s at worst under load -- so a dunker could submit, open
+    // a second browser, refresh the judging deck continuously for minutes,
+    // and correctly see nothing. The dunk genuinely was not in the queue.
+    //
+    // Nothing below needs the panel. `outcome` comes from assessDunk, and
+    // the critical depth it uses comes from the Capillary Service, not from
+    // the panellists. The twelve-wide wait was narrative ordering, and it
+    // was costing the site its only social mechanic.
+    // ---------------------------------------------------------------------
     await step.run("record-the-immersion", async () => {
       await db.update(dunks).set({
         doctrine,
@@ -228,53 +212,151 @@ export const dunk = inngest.createFunction(
       criticalMm: outcome.criticalMm,
       doctrine: immersion.hand === "steady" ? "fisher" : "plunge",
     }));
+    await ping(7, "throttle", "kettle-asked", "The Kettle has been asked for a sentence. It boils only so fast.");
 
     // ---------------------------------------------------------------------
-    // DAY 4 (ii) — waitForEvent. The Witness.
+    // DAY 9 — fan-out. Twelve properties, twelve independent runs, one
+    // sendEvent. None of them can answer the question on its own.
     //
-    // Structural integrity is an empirical claim. The Apparatus can predict
-    // it, but it cannot observe it, so a stranger must. The run parks here
-    // for up to 48 hours, which is what makes the Day 12 score genuinely
-    // deferred rather than decoratively so.
+    // Fired immediately before the waits below, and that adjacency is
+    // load-bearing: `waitForEvent` only matches events that arrive AFTER the
+    // wait begins. Summon the panel any earlier and a fast panel could
+    // report into a wait that has not started yet, and the run would hang
+    // until its own timeout on an event it already missed.
     // ---------------------------------------------------------------------
-    await ping(7, "throttle", "kettle-asked", "The Kettle has been asked for a sentence. It boils only so fast.");
+    await ping(9, "fan-out", "panel-summoned", `Summoning ${ASSAY_PROPERTIES.length} assay panellists. None of them can answer the question alone.`);
+
+    await step.sendEvent(
+      "summon-the-panel",
+      ASSAY_PROPERTIES.map((property) =>
+        assayRequested.create({
+          dunkId, property, biscuitId, teaTempC,
+          doctrine: "fisher", immersionMm: aimedMm,
+        })
+      )
+    );
+
+    // ---------------------------------------------------------------------
+    // DAY 4 — waitForEvent, twice, at once.
+    //
+    // (i) Fan-in: the Crumb Ledger reports when the panel has finished,
+    //     because fan-out cannot report anything itself.
+    // (ii) The Witness: structural integrity is an empirical claim, and the
+    //      Apparatus can predict it but cannot observe it.
+    //
+    // These run in parallel, and that is a correctness requirement rather
+    // than a tidiness one. Run sequentially, whichever wait came second
+    // would be deaf for the duration of the first: a stranger ruling while
+    // the run was still waiting on the panel would be missed entirely, and
+    // the dunk would sit until it timed out as unobserved despite somebody
+    // having actually looked at it. Starting both in the same step means
+    // neither can miss its event.
+    //
+    // Neither wait holds a concurrency slot while it waits.
+    // ---------------------------------------------------------------------
+    await ping(4, "step.waitForEvent", "awaiting-panel", "Awaiting the panel. Fan-out cannot report anything itself, so the Ledger will.");
     await ping(4, "step.waitForEvent", "awaiting-witness", "Awaiting a witness. Structural integrity is an empirical claim; a stranger must observe it.");
 
-    const witness = await step.waitForEvent("await-the-witness", {
-      event: dunkWitnessed,
-      // Was `match: "data.dunkId"`, which resumes on ANY ruling for this
-      // dunk -- including one that lost the claim in Postgres. The run would
-      // then score the experiment with a verdict the record does not hold.
-      //
-      // `if` sees both events: `event` is this run's trigger, `async` is the
-      // incoming ruling, so the filter can insist on the winner. The two
-      // options are mutually exclusive in the type system, not merely by
-      // convention (ExclusiveKeys, InngestStepTools.d.ts:294).
-      if: "async.data.dunkId == event.data.dunkId && async.data.first == true",
-      timeout: "48h",
-    });
+    const [panel, witness] = await Promise.all([
+      step.waitForEvent("await-the-panel", {
+        event: assayComplete,
+        match: "data.dunkId",
+        timeout: "10m",
+      }),
+      step.waitForEvent("await-the-witness", {
+        event: dunkWitnessed,
+        // Was `match: "data.dunkId"`, which resumes on ANY ruling for this
+        // dunk -- including one that lost the claim in Postgres. The run
+        // would then score the experiment with a verdict the record does
+        // not hold.
+        //
+        // `if` sees both events: `event` is this run's trigger, `async` is
+        // the incoming ruling, so the filter can insist on the winner. The
+        // two options are mutually exclusive in the type system, not merely
+        // by convention (ExclusiveKeys, InngestStepTools.d.ts:294).
+        if: "async.data.dunkId == event.data.dunkId && async.data.first == true",
+        timeout: CONNOISSEUR_AFTER,
+      }),
+    ]);
 
-    if (!witness) {
-      await step.run("record-superposition", async () => {
-        await db.update(dunks).set({
-          status: "unobserved",
-          failureReason: "No stranger ever looked. The biscuit remains in superposition.",
-          settledAt: new Date(),
-        }).where(eq(dunks.id, dunkId));
-      });
-      await inngest.realtime
-        .publish(dunkChannel(dunkId).verdict, {
-          verdict: "unobserved",
-          soakedMm: outcome.soakedMm,
-          criticalMm: outcome.criticalMm,
-          doctrine,
-        })
-        .catch(() => undefined);
-
-      return { dunkId, verdict: "unobserved" as const, variant };
+    if (!panel) {
+      throw new NonRetriableError(
+        "The Assay Panel did not report within ten minutes. The tea is cold and the panel has gone home."
+      );
     }
 
-    const verdict = witness.data.verdict;
+    await ping(11, "batchEvents", "ledger-reported", `${panel.data.measurements} measurements committed in ${panel.data.ledgerWrites} ledger writes.`);
+
+    // ---------------------------------------------------------------------
+    // Nobody came. The Connoisseur rules.
+    //
+    // A dunk nobody looks at has no ending, and "unobserved" is a worse
+    // answer than a wrong one. So after CONNOISSEUR_AFTER the bot rules on
+    // exactly what a human judge sees -- biscuit, heat, depth, duration --
+    // and never on the physics, so it can be, and regularly is, wrong.
+    //
+    // It claims the dunk with the same single UPDATE a person does, so the
+    // same arbiter settles the same race: if a stranger committed a verdict
+    // in the last moments before the timeout fired, `verdict` is no longer
+    // null, this matches nothing, and the human wins. Then it sends the same
+    // event through the same Registrar, so the ruling is recorded, counted
+    // and attributed identically. The bot gets no privileges.
+    // ---------------------------------------------------------------------
+    const ruling = witness
+      ? { verdict: witness.data.verdict, by: witness.data.witnessedBy, byBot: false }
+      : await step.run("the-connoisseur-rules", async () => {
+          const call = connoisseurVerdict({
+            biscuit,
+            teaTempC,
+            immersionMm: immersion.immersionMm,
+            seconds: immersion.seconds,
+          });
+
+          const [claimed] = await db
+            .update(dunks)
+            .set({ verdict: call, witnessedBy: CONNOISSEUR, witnessedAt: new Date() })
+            .where(and(eq(dunks.id, dunkId), isNull(dunks.verdict)))
+            .returning({ id: dunks.id });
+
+          if (!claimed) {
+            // Beaten on the line by a person. Defer to them.
+            const [winner] = await db
+              .select({ by: dunks.witnessedBy, verdict: dunks.verdict })
+              .from(dunks)
+              .where(eq(dunks.id, dunkId))
+              .limit(1);
+            return {
+              verdict: (winner?.verdict as "survived" | "lost") ?? call,
+              by: winner?.by ?? "somebody",
+              byBot: false,
+            };
+          }
+
+          await inngest.send(
+            dunkWitnessed.create(
+              { dunkId, verdict: call, witnessedBy: CONNOISSEUR, first: true },
+              { id: `witness:${dunkId}:${CONNOISSEUR}` }
+            )
+          );
+
+          return { verdict: call, by: CONNOISSEUR, byBot: true };
+        });
+
+    if (ruling.byBot) {
+      await ping(
+        4,
+        "step.waitForEvent",
+        "connoisseur-ruled",
+        connoisseurRemark({
+          biscuit,
+          teaTempC,
+          immersionMm: immersion.immersionMm,
+          seconds: immersion.seconds,
+        })
+      );
+    }
+
+    const verdict = ruling.verdict;
 
     // Note what is NOT set here: verdict, witnessedBy and witnessedAt. The
     // claim in witnessDunk already wrote them, and that write is what decided
@@ -288,11 +370,12 @@ export const dunk = inngest.createFunction(
       }).where(eq(dunks.id, dunkId));
     });
 
-    await ping(12, "inngest.score.experiment", "scored", `A stranger ruled "${verdict}". That ruling is the experiment's score, arriving long after the variant was chosen.`);
+    await ping(12, "inngest.score.experiment", "scored", `${ruling.by} ruled "${verdict}". That ruling is the experiment's score, arriving long after the variant was chosen.`);
 
     // DAY 12 (ii) — the score. Called at function-body level, outside any
     // step.run, so it is run-scoped and attaches to the chosen variant.
-    // The value is a human's ruling, hours after the variant was picked.
+    // The value is somebody's ruling -- a stranger's, or the Connoisseur's
+    // if nobody came -- arriving long after the variant was picked.
     await inngest.score.experiment({
       name: "survived",
       value: verdict === "survived",

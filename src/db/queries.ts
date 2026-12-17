@@ -1,6 +1,7 @@
 import { and, count, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dunkStages, dunks, measurements } from "@/db/schema";
+import { CONNOISSEUR } from "@/lib/connoisseur";
 
 /** Counters everybody on the site can see. */
 export async function tally() {
@@ -132,16 +133,49 @@ export async function fallen(limit = 50) {
  * The reviewer never sees soaked-against-critical, only the twelve panel
  * findings, so disagreement is a real possibility and worth counting.
  */
+/**
+ * How often a judge agreed with the physics, counted separately for people
+ * and for the Connoisseur.
+ *
+ * Blending them would quietly launder the bot's record into the strangers'
+ * figure. The bot rules on every dunk nobody came to look at, so on a quiet
+ * night it would BE the number, and "strangers who called it right" would
+ * be mostly a machine marking its own homework.
+ *
+ * One pass, two cohorts, so the two can never drift apart or disagree about
+ * which dunks counted.
+ */
 export async function reviewerAccuracy() {
+  const agreed = (who: "human" | "bot") => {
+    const isBot = sql`${dunks.witnessedBy} = ${CONNOISSEUR}`;
+    const mine = who === "bot" ? isBot : sql`not ${isBot}`;
+    return {
+      ruled: sql<number>`count(*) filter (where ${mine})`.mapWith(Number),
+      agreed: sql<number>`count(*) filter (
+        where ${mine} and (${dunks.verdict} = 'survived') = ${dunks.predictedSurvival}
+      )`.mapWith(Number),
+    };
+  };
+
   const [row] = await db
     .select({
       ruled: count(),
       agreed: sql<number>`count(*) filter (
         where (${dunks.verdict} = 'survived') = ${dunks.predictedSurvival}
       )`.mapWith(Number),
+      humanRuled: agreed("human").ruled,
+      humanAgreed: agreed("human").agreed,
+      botRuled: agreed("bot").ruled,
+      botAgreed: agreed("bot").agreed,
     })
     .from(dunks)
-    .where(and(inArray(dunks.verdict, ["survived", "lost"]), isNotNull(dunks.predictedSurvival)));
+    .where(
+      and(
+        inArray(dunks.verdict, ["survived", "lost"]),
+        isNotNull(dunks.predictedSurvival),
+        isNotNull(dunks.witnessedBy)
+      )
+    );
   return row;
 }
 

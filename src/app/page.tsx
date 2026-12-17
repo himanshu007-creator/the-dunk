@@ -139,15 +139,34 @@ async function Ledger() {
     recentDunks(6),
   ]);
 
-  const correct =
-    accuracy.ruled > 0 ? Math.round((accuracy.agreed / accuracy.ruled) * 100) : 0;
+  const pct = (agreed: number, ruled: number) =>
+    ruled > 0 ? Math.round((agreed / ruled) * 100) : 0;
 
   const stats: { label: string; value: number; suffix?: string }[] = [
     { label: "biscuits dunked", value: counts.attempted },
     { label: "came out whole", value: counts.survived },
     { label: "lost to the tea", value: counts.lost },
-    { label: "strangers who called it right", value: correct, suffix: "%" },
+    {
+      label: "strangers who called it right",
+      value: pct(accuracy.humanAgreed, accuracy.humanRuled),
+      suffix: "%",
+    },
   ];
+
+  // The Connoisseur gets its own column or none at all.
+  //
+  // It rules on every dunk nobody came to look at, so folding it into the
+  // figure above would make "strangers" mean "mostly a bot" on any quiet
+  // night, and the bot would be grading itself in public under somebody
+  // else's name. Shown only once it has actually ruled on something --
+  // a 0% that only means "has not happened yet" is worse than silence.
+  if (accuracy.botRuled > 0) {
+    stats.push({
+      label: "the bot called it right",
+      value: pct(accuracy.botAgreed, accuracy.botRuled),
+      suffix: "%",
+    });
+  }
 
   return (
     <section aria-labelledby="ledger-heading" className="sheet rule-double py-16">
@@ -159,9 +178,25 @@ async function Ledger() {
       </div>
 
       <div className="wide mt-10">
-        <Reveal className="grid grid-cols-2 gap-px bg-line md:grid-cols-4" stagger={0.06}>
-          {stats.map(({ label, value, suffix }) => (
-            <div key={label} className="bg-void px-5 py-6">
+        {/* The column count follows the number of stats, because the bot's
+            column only exists once the bot has ruled on something. The cells
+            are opaque over a bg-line parent, so the grid's gaps ARE the
+            rules -- which means an orphan in an under-filled last row does
+            not read as whitespace, it reads as a solid slab of rule colour.
+            An odd one out goes full width on a phone for the same reason. */}
+        <Reveal
+          className={`grid grid-cols-2 gap-px bg-line ${
+            stats.length === 5 ? "md:grid-cols-5" : "md:grid-cols-4"
+          }`}
+          stagger={0.06}
+        >
+          {stats.map(({ label, value, suffix }, i) => (
+            <div
+              key={label}
+              className={`bg-void px-5 py-6 ${
+                stats.length % 2 === 1 && i === stats.length - 1 ? "max-md:col-span-2" : ""
+              }`}
+            >
               <p className="label">{label}</p>
               {/* tabular-nums or the column jitters sideways while it counts. */}
               <p className="display tnum d-sub mt-1 text-sub text-tea-bright">
