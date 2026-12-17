@@ -1,33 +1,37 @@
-# THE DUNK
+# THE DUNK — a biscuit, a cup of tea, and all twelve Inngest primitives
 
 **One biscuit. Twelve primitives. No second chances.**
 
-A gloriously overengineered durable workflow that puts a biscuit in a cup of
-tea and then tells you whether it survived.
+[![Live demo](https://img.shields.io/badge/live-the--dunk.vercel.app-8a5a18?style=flat-square)](https://the-dunk.vercel.app)
+[![Inngest primitives 12 of 12](https://img.shields.io/badge/Inngest%20primitives-12%2F12-2ea043?style=flat-square)](#the-twelve-primitives)
+[![29 tests passing](https://img.shields.io/badge/tests-29%20passing-2ea043?style=flat-square)](#verify-it-yourself)
+[![Built for 12 Days of Workflows](https://img.shields.io/badge/12%20Days%20of%20Workflows-Inngest-000000?style=flat-square)](https://www.inngest.com/12-days-of-workflows)
+[![Licence MIT](https://img.shields.io/badge/licence-MIT-444?style=flat-square)](#licence)
 
-Built for Inngest's [12 Days of Workflows](https://www.inngest.com/12-days-of-workflows)
-build-a-thon, which asked for one simple thing done the most complicated way
-that still works.
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Next.js](https://img.shields.io/badge/Next.js%2016-000000?style=flat-square&logo=nextdotjs&logoColor=white)
+![Inngest](https://img.shields.io/badge/Inngest-6366F1?style=flat-square)
+![Postgres](https://img.shields.io/badge/Neon%20Postgres-336791?style=flat-square&logo=postgresql&logoColor=white)
+![GSAP](https://img.shields.io/badge/GSAP-88CE02?style=flat-square&logo=greensock&logoColor=black)
+
+### [Dunk one &rarr;](https://the-dunk.vercel.app/play) &middot; [Judge a stranger's &rarr;](https://the-dunk.vercel.app/witness) &middot; [The physics &rarr;](https://the-dunk.vercel.app/physics)
+
+A durable workflow that puts a biscuit in a cup of tea and tells you whether it
+survived. Built for Inngest's [12 Days of [weird] Workflows](https://www.inngest.com/12-days-of-workflows),
+which asked for one simple thing done the most complicated way that still works.
+
+**The simple thing:** dunking a biscuit. Billions of times a day.
+**The complicated way:** twelve Inngest primitives, a twelve-member assay panel,
+a deliberately unreliable porosimeter, a throttled kettle and a stranger in
+another country — to rule on one Digestive.
 
 ---
 
-## The simple thing
-
-Dunking a biscuit in tea. Billions of times a day across India, the UK, Ireland
-and Australia, and a cookie in milk everywhere else.
-
-## The complicated way
-
-Twelve Inngest primitives, a twelve-member assay panel, a deliberately
-unreliable porosimeter, a throttled kettle, a stranger in another country, and
-roughly four minutes — to decide the fate of one Digestive.
-
 ## Why it had to be a biscuit
 
-Because a biscuit that breaks off into the tea is **irrecoverable**. There is no
-retry that helps, no compensating transaction, no rollback. The tea does not
-give it back. Day 2 of the build-a-thon asks for a non-retriable error, and
-there has never been a more honest one:
+Because a biscuit that breaks off into the tea is **irrecoverable**. No retry
+helps, no compensating transaction, no rollback. The tea does not give it back.
+Day 2 asks for a non-retriable error, and there has never been an honester one:
 
 ```ts
 throw new NonRetriableError(
@@ -36,59 +40,50 @@ throw new NonRetriableError(
 );
 ```
 
-When that fires, the run **fails**, and it is supposed to. A completed run means
+When that fires the run **fails**, and it is supposed to. A completed run means
 the biscuit lived.
 
----
+## Research notes
 
-## The physics is real
+**1.** Len Fisher won the **1999 Ig Nobel Prize in Physics** for applying the
+**Washburn equation** for capillary flow in porous media to biscuit dunking,
+published in *Nature* as ["Physics takes the biscuit"](https://www.nature.com/articles/17203) — he prescribed gripping the edge
+and entering at a shallow angle, so the lower face wets and the upper stays dry.
 
-The absurd over-specification at the heart of this is not invented. **Len
-Fisher**, a physicist at the University of Bristol, won the **1999 Ig Nobel
-Prize in Physics** for calculating the optimal way to dunk a biscuit, published
-in *Nature* as "Physics takes the biscuit". He applied the **Washburn equation**
-for capillary flow in porous media, and prescribed a technique: grip the edge,
-enter at a shallow angle, wet the lower face and keep the upper face dry. The
-press renamed it "the Fisher equation".
+**2.** No source establishes an optimal dunk time in seconds; the figures widely
+attributed to Fisher do not survive checking, so every duration here is
+**computed from the equations and shown**, never quoted.
 
-So [`src/lib/washburn.ts`](src/lib/washburn.ts) computes the dunk, and the
-duration `step.sleepUntil` waits for is **derived, not decorative**:
+**3.** Pore diameters and wet flexural strengths are **plausible estimates, not
+laboratory measurements**, and the site says so wherever a number appears — the
+machine is allowed to be absurd, it is not allowed to be wrong.
+
+### The two equations
 
 ```
 Washburn      L(t) = sqrt( γ · D · cos θ · t / 4η )
 Failure       S_crit = sqrt( σ_wet · h / 3ρg )
 ```
 
-The second is a cantilever, not a wetness threshold. The soaked part of the
-biscuit hangs off the wet/dry boundary; it snaps when its own weight outruns
-what the soaked section can carry. Note that width cancels — **a wider biscuit
-is no safer**. Thickness is the only property that saves you, which is why a
-Rich Tea is a death sentence and a Bourbon is not.
+The second is a cantilever, not a wetness threshold: the soaked part hangs off
+the wet/dry boundary and snaps when its own weight outruns what the soaked
+section carries. **Width cancels out** — a wider biscuit is no safer. Thickness
+is the only geometry that saves you, which is why a Rich Tea is a death sentence
+and a Bourbon is not. Hotter tea is *more* dangerous, because viscosity sits in
+the denominator and falls by two thirds between 20 °C and 100 °C.
 
-Honest about the evidence: Fisher's work is usually dated 1998 by press
-conference and 1999 by paper. **No specific optimal dunk time in seconds is
-established by the sources**, so this repo derives its own and shows the working
-rather than quoting a figure. The widely repeated "ten times more flavour" claim
-is secondary-source folklore and is treated as such.
-
-### What the model predicts
-
-At 80 °C, in seconds of survivable immersion:
+Survivable immersion at 80 °C, Fisher's grip against a flat plunge:
 
 | Biscuit | Thickness | Fisher | Plunge |
 |---|---|---|---|
-| Chocolate Digestive | 9.5 mm | 24.80 | 7.18 |
-| Oreo (in milk) | 9 mm | 16.21 | 4.42 |
-| Bourbon | 11 mm | 14.22 | 4.76 |
-| Hobnob | 9 mm | 5.56 | 1.83 |
-| Digestive | 8 mm | 5.19 | 0.84 |
-| Parle-G | 5.5 mm | 4.63 | 0.23 |
-| Rich Tea | 5 mm | 3.00 | 0.02 |
-| **Marie** | 4.5 mm | 1.82 | **cannot be plunged** |
+| Chocolate Digestive | 9.5 mm | 24.80 s | 7.18 s |
+| Bourbon | 11 mm | 14.22 s | 4.76 s |
+| Digestive | 8 mm | 5.19 s | 0.84 s |
+| **Marie** | 4.5 mm | 1.82 s | **cannot be plunged** |
 
-That last row is a result, not a joke. At 22 mm immersion a Marie has already
-exceeded its structural budget **before any tea has wicked at all**. There is no
-safe duration. There is only the loss.
+That last row is a result, not a joke: at 22 mm a Marie has exceeded its
+structural budget **before any tea has wicked at all**. [Full table and
+derivation &rarr;](https://the-dunk.vercel.app/physics)
 
 ---
 
@@ -99,39 +94,46 @@ safe duration. There is only the loss.
 | 1 | `step.run` | [`dunk.ts`](src/inngest/functions/dunk.ts) | Every stage durable and memoised. The Apparatus does not re-dunk; it cannot. |
 | 2 | `NonRetriableError`, `RetryAfterError` | [`dunk.ts`](src/inngest/functions/dunk.ts), [`the-kettle.ts`](src/inngest/functions/the-kettle.ts) | The biscuit is in the tea. Also: tea above 100 °C is steam, and you have invented something new. |
 | 3 | `step.invoke` + `retries: 10` | [`capillary-service.ts`](src/inngest/functions/capillary-service.ts) | Measuring a crumb's pore structure genuinely fails. Two times in five, on purpose. |
-| 4 | `step.waitForEvent` | [`dunk.ts`](src/inngest/functions/dunk.ts) | The panel, then **the Witness** — structural integrity is an empirical claim, so a stranger must observe it. |
+| 4 | `step.waitForEvent` | [`dunk.ts`](src/inngest/functions/dunk.ts) | The panel and **the Witness**, waited on together — structural integrity is an empirical claim, so a stranger must observe it. |
 | 5 | `step.sleepUntil` + `cancelOn` | [`dunk.ts`](src/inngest/functions/dunk.ts) | The immersion itself, and two ways to call it off: you lost your nerve, or the tea went cold. |
-| 6 | `concurrency` keys | [`dunk.ts`](src/inngest/functions/dunk.ts) | One biscuit per customer. One cup. One mouth. |
-| 7 | `throttle` | [`the-kettle.ts`](src/inngest/functions/the-kettle.ts) | A kettle boils only so fast — and it is a real limit, not a themed one. |
+| 6 | `concurrency` keys | [`flow-control.ts`](src/inngest/flow-control.ts) | One biscuit per customer — and one shared account-wide bench, below. |
+| 7 | `throttle` | [`the-kettle.ts`](src/inngest/functions/the-kettle.ts) | A kettle boils only so fast, and it is a real limit, not a themed one. |
 | 8 | `debounce` | [`risk-preview.ts`](src/inngest/functions/risk-preview.ts) | Stop fiddling with the angle. |
-| 9 | Fan-out | [`assay-panel.ts`](src/inngest/functions/assay-panel.ts) | Twelve properties, twelve independent runs, none of which can answer the question alone. |
+| 9 | Fan-out | [`assay-panel.ts`](src/inngest/functions/assay-panel.ts) | Twelve properties, twelve independent runs, none of which can answer alone. |
 | 10 | `priority` | [`dunk.ts`](src/inngest/functions/dunk.ts) | The tea is going cold. This is now urgent. |
 | 11 | `batchEvents` | [`crumb-ledger.ts`](src/inngest/functions/crumb-ledger.ts) | **Twelve measurements, three writes.** |
-| 12 | `group.experiment` + deferred scoring | [`dunk.ts`](src/inngest/functions/dunk.ts) | Fisher's grip against the reckless plunge, scored by a human hours later. |
+| 12 | `group.experiment` + deferred scoring | [`dunk.ts`](src/inngest/functions/dunk.ts) | Fisher's grip against the reckless plunge, scored by a human later. |
 
-Verify the claim rather than trusting it:
+## Day 6 broke it in production, which is the best thing that happened
 
-```bash
-pnpm twelve-check --dev-server
-#   19/19 checks passed; 12/12 days covered.
+Twelve panellists measuring aroma took all five free-plan slots and the dunker's
+own verdict queued behind them. Inngest said so plainly: *Runs delayed because
+your concurrency limit was reached.*
+
+The fix is [`flow-control.ts`](src/inngest/flow-control.ts) — **one shared
+account-scoped key, a different limit per function**, so bulk work physically
+cannot starve the person waiting on a page:
+
+```ts
+export const SEATS = {
+  dunk: 4,      // somebody is watching this one
+  registrar: 3, // a stranger is waiting on the response
+  panel: 2,     // caused the bug; it yields first
+  preview: 1,   // yields to everything
+};
 ```
 
-`CONFIG` checks read back what Inngest **actually synced**. `SOURCE` checks prove
-presence only; a run trace is what proves execution.
+Every seat is **below** the plan ceiling of 5, and a test asserts it stays that
+way. Mutating any limit upward fails the suite.
 
-### Day 12 is measuring something real
+## Day 12 is measuring something real
 
-Most entries fake or skip Agent Evals. This one runs an experiment with a
-genuine effect and a genuine metric.
+Both doctrines get the same biscuit, same tea, same duration you chose — only
+the grip differs. On a Digestive at 82 °C for 3.0 s: **Fisher** soaks 26.0 mm
+against a 31.4 mm limit and survives; **Plunge** soaks 40.0 mm and is lost.
 
-Both doctrines get the **same biscuit, same tea, same duration you chose**. Only
-the grip differs. On a Digestive at 82 °C held under for 3.0 seconds:
-
-- **Fisher** — 26.0 mm soaked against a 31.4 mm limit → **survives**
-- **Plunge** — 40.0 mm soaked against the same limit → **lost**
-
-The score is not computed. It is **a stranger's verdict, arriving hours after
-the variant was chosen**, written back against the original run:
+The score is not computed. It is **a stranger's verdict, arriving long after the
+variant was chosen**, written back against the original run:
 
 ```ts
 await inngest.score.experiment({
@@ -141,8 +143,12 @@ await inngest.score.experiment({
 });
 ```
 
-The run parks on `waitForEvent` for up to 48 hours waiting for that human. If
-nobody ever looks, the biscuit is recorded as **unobserved, in superposition**.
+If nobody comes within two minutes, **Biscuit-Connoisseur-Bot** rules instead.
+It sees only what a human judge sees — biscuit, heat, depth, duration — and
+never the physics, so it can be wrong in public like anyone else. Swept over
+92,000 dunks it agrees with the physics **82.5%** of the time and calls "held"
+on 41.4% against a true 42.3%, so it is calibrated rather than merely accurate.
+The landing page counts its record **separately** from the strangers'.
 
 ---
 
@@ -160,36 +166,11 @@ nobody ever looks, the biscuit is recorded as **unobserved, in superposition**.
                           └── SQL ───────────► Neon Postgres ◄───┘
 ```
 
-The web front end **never calls the Render service**. It sends events and reads
-Postgres; Inngest is the only thing that talks to the worker.
-
-The worker lives on Render rather than Vercel for one real reason: Render web
-services have **no per-request timeout**, so a long dunk is not racing a 300
-second function ceiling. The price of that is cold starts.
-
-### Keeping it awake
-
-Render spins a free service down after 15 minutes idle, and waking takes about a
-minute. That matters because Inngest calls back **once per step**, so a sleeping
-Apparatus stretches a four minute dunk considerably, and a visitor arriving cold
-waits on a machine that is still booting.
-
-Two mechanisms, which fail in opposite directions:
-
-1. [`server/keep-alive.ts`](server/keep-alive.ts) pings its own **public** URL
-   every 10 minutes. It must be the public URL: Render decides what counts as
-   traffic at its proxy, and a request to `127.0.0.1` never reaches it. This
-   **prevents** sleep.
-2. [`.github/workflows/keep-alive.yml`](.github/workflows/keep-alive.yml) pings
-   on a cron. This **cures** sleep, which the first cannot — a sleeping process
-   pings nothing.
-
-Free tier allows 750 instance-hours a month against roughly 730 hours in a
-month, so one always-on free service fits inside the allowance. Two caveats
-worth knowing rather than discovering: GitHub delays scheduled workflows under
-load, and disables them after 60 days without repo activity.
-
----
+The front end **never calls the worker**. It sends events and reads Postgres;
+Inngest is the only thing that talks to Render — chosen over Vercel because
+Render has no per-request timeout, so a long dunk is not racing a function
+ceiling. The price is cold starts, which [`server/keep-alive.ts`](server/keep-alive.ts)
+prevents and a [cron workflow](.github/workflows/keep-alive.yml) cures.
 
 ## Running it
 
@@ -198,48 +179,37 @@ pnpm install
 cp .env.example .env.local        # then fill it in
 pnpm db:push                      # create the ledger
 
-pnpm dev:api                      # the Apparatus, :3001
+pnpm dev:api                      # the Apparatus, :3200
 pnpm inngest                      # Inngest Dev Server, :8288
-pnpm dev                          # the web front end, :3000
+pnpm dev                          # the web front end, :3100
 ```
 
-Dunk something:
-
 ```bash
-curl -X POST http://localhost:8288/e/dev_key \
-  -H 'content-type: application/json' \
-  -d '{"name":"dunk/requested","data":{
-        "dunkId":"d1","dunkerId":"you","biscuitId":"digestive",
-        "teaTempC":82,"requestedSeconds":3}}'
+pnpm fire-dunk digestive 82 3 8   # dunk something without a browser
 ```
 
-Then watch it at `localhost:8288`, and witness it to finish the run.
-
-### Verification
+## Verify it yourself
 
 ```bash
-pnpm test           # the physics: 15 assertions
+pnpm test                         # 29 assertions: the physics and the bot
 pnpm typecheck
-pnpm twelve-check --dev-server
+pnpm twelve-check --dev-server    # 19/19 checks passed; 12/12 days covered
 ```
 
-The physics gets real tests because it is the premise. The machine is allowed to
-be absurd. It is not allowed to be wrong.
+`CONFIG` checks read back what Inngest **actually synced** — the engine
+confirming it holds the retries, the cancellation triggers, the shared
+concurrency key, the throttle, the debounce, the priority expression and the
+batch window. `SOURCE` checks prove presence only; a run trace proves execution.
 
 ## Deploying
 
-**Worker (Render)** — New → Blueprint → this repo. [`render.yaml`](render.yaml)
+**Worker (Render)** — New → Blueprint → this repo; [`render.yaml`](render.yaml)
 does the rest. Set `DATABASE_URL`, `INNGEST_SIGNING_KEY`, `INNGEST_EVENT_KEY`,
-and optionally `GROQ_API_KEY`. Then point Inngest at
-`https://<your-service>.onrender.com/api/inngest`.
+then point Inngest at `https://<service>.onrender.com/api/inngest`.
 
-**Web (Vercel)** — import the repo. Set `DATABASE_URL` and `INNGEST_EVENT_KEY`.
-Disable **Deployment Protection** on production, or Inngest's sync fails
+**Web (Vercel)** — import the repo, set `DATABASE_URL` and `INNGEST_EVENT_KEY`.
+Disable **Deployment Protection** on production or Inngest's sync fails
 silently; bypass-for-automation is a Pro feature.
-
-**Keep-alive** — `gh variable set APPARATUS_URL --body https://<your-service>.onrender.com`
-
----
 
 ## Licence
 
