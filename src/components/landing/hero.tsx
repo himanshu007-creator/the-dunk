@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { MOTION, SplitText, gsap, useGSAP } from "@/lib/gsap";
 import { branches } from "@/lib/motion";
@@ -19,7 +19,7 @@ import { Plate } from "@/components/landing/plate";
  * calls to action off a 390px screen, which is the one thing the hero cannot
  * afford to do.
  */
-export function Hero() {
+export function Hero({ stats }: { stats?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -120,6 +120,12 @@ export function Hero() {
           <p className="mt-4 text-small text-muted">
             Free, no sign-up, works on a phone. Takes about twenty seconds.
           </p>
+
+          {/* The ledger, abbreviated, filling the dead corner under the
+              doors. Proof that other people have been here already, which
+              is the one argument for pressing a button that the copy above
+              cannot make for itself. */}
+          {stats}
         </div>
 
         <div className="order-1 w-full md:order-2">

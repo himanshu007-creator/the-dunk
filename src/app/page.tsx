@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Disclosure } from "@/components/disclosure";
 import { Hero } from "@/components/landing/hero";
+import { HeroStats, HeroStatsFallback } from "@/components/landing/hero-stats";
 import { Morph } from "@/components/landing/morph";
 import { Reveal } from "@/lib/motion";
 import { CountUp } from "@/components/landing/count-up";
@@ -13,7 +14,16 @@ import { FAQ } from "@/lib/site";
 export default function Home() {
   return (
     <main className="pt-14">
-      <Hero />
+      {/* The hero paints without waiting on the ledger. The database is a
+          free-tier instance that sleeps, and the headline is the LCP
+          element, so the numbers stream into it rather than hold it up. */}
+      <Hero
+        stats={
+          <Suspense fallback={<HeroStatsFallback />}>
+            <HeroStats />
+          </Suspense>
+        }
+      />
 
       <HowItWent />
 
