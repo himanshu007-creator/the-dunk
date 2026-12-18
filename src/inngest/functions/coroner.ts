@@ -55,10 +55,13 @@ export const coroner = inngest.createFunction(
       { event: "inngest/function.cancelled" },
     ],
 
-    // One seat, and it yields to everything. By the time this runs the thing
-    // it is writing about is already over, so there is nobody to keep waiting
-    // — which is exactly the argument for giving it the smallest share of the
-    // shared bench.
+    // Four seats, and the reasoning for one is in flow-control.ts: a small
+    // ceiling against a SHARED count means "only on an idle bench", and this
+    // function exists to run precisely when the bench is not idle.
+    //
+    // Which was the second of two bugs. The first was that this function was
+    // not registered with Inngest at all for two days -- see announce() in
+    // server/index.ts -- so no seat of any size would have helped.
     concurrency: [bench(SEATS.coroner)],
   },
   async ({ event, step }) => {
