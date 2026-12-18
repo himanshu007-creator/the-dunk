@@ -4,11 +4,11 @@ import { inngest } from "../client";
 import { db, dunks } from "@/db";
 import { recordStage } from "@/db/queries";
 import {
-  ASSAY_PROPERTIES, assayComplete, assayRequested, dunkAborted, dunkRequested,
+  ASSAY_PROPERTIES, assayRequested, dunkAborted, dunkRequested,
   dunkWitnessed, narrationRequested, teaWentCold,
 } from "../events";
 import { apparatusChannel, dunkChannel } from "../channels";
-import { capillaryService } from "./capillary-service";
+import { WORST_CASE, capillaryService } from "./capillary-service";
 import { SEATS, bench } from "@/inngest/flow-control";
 import {
   CONNOISSEUR, CONNOISSEUR_AFTER, connoisseurRemark, connoisseurVerdict,
@@ -124,11 +124,12 @@ export const dunk = inngest.createFunction(
     const capillary = await step.invoke("measure-capillary-front", {
       function: capillaryService,
       data: { dunkId, biscuitId, teaTempC, immersionMm: aimedMm },
-      // Eleven attempts a second apart is eleven seconds, plus however long
-      // it queues for a seat at the bench. Five minutes was the old budget,
-      // set when a single retry could cost two of them; all it does now is
-      // hide a genuinely wedged invoke for four minutes longer than needed.
-      timeout: "1m",
+      // Not a number written here. "1m" was, and it was shorter than the
+      // child's own retry budget, so a measurement that was still going got
+      // cut off -- see WORST_CASE, which the service derives from the very
+      // constants that decide how long it can take. The caller cannot now
+      // disagree with the callee about that.
+      timeout: WORST_CASE,
     }).catch((err: unknown) => {
       // Day 2, and the reason this catch exists at all.
       //
@@ -286,16 +287,30 @@ export const dunk = inngest.createFunction(
     //
     // Neither wait holds a concurrency slot while it waits.
     // ---------------------------------------------------------------------
-    await ping(4, "step.waitForEvent", "awaiting-panel", "Awaiting the panel. Fan-out cannot report anything itself, so the Ledger will.");
+    await ping(9, "fan-out", "panel-working", "The panel is measuring, and nobody is waiting on it. Fan-out cannot report anything itself, so the Ledger files its own line when the twelfth measurement lands.");
     await ping(4, "step.waitForEvent", "awaiting-witness", "Awaiting a witness. Structural integrity is an empirical claim; a stranger must observe it.");
 
-    const [panel, witness] = await Promise.all([
-      step.waitForEvent("await-the-panel", {
-        event: assayComplete,
-        match: "data.dunkId",
-        timeout: "10m",
-      }),
-      step.waitForEvent("await-the-witness", {
+    // The panel is NOT waited on. It used to be, in a Promise.all beside the
+    // witness, and that was the stall.
+    //
+    // Twelve panellists per dunk, each its own run, against an account-wide
+    // ceiling of four executing steps. One production window: 100 runs, 60 of
+    // them panellists, for four dunks. They do not block this run's own
+    // capillary measurement -- that already happened, above -- but they
+    // absolutely block everyone ELSE'S, and with three dunkers online the
+    // bench is nothing but aroma assessments while somebody waits to find out
+    // whether their biscuit survived.
+    //
+    // Nothing is lost by letting go. The fan-out still fans out (Day 9) and
+    // the ledger still batches it (Day 11); the Ledger now writes the stage
+    // note itself, because it is the thing that knows the counts. Two further
+    // wrongs this fixes: holding the run open kept `status` non-terminal, so
+    // the page kept polling and kept re-entering the navigation race below;
+    // and `if (!panel) throw` would FAIL a dunk that already had a verdict in
+    // the row, purely because the panel was slow.
+    //
+    // What is left is the only wait a person is actually inside.
+    const witness = await step.waitForEvent("await-the-witness", {
         event: dunkWitnessed,
         // Was `match: "data.dunkId"`, which resumes on ANY ruling for this
         // dunk -- including one that lost the claim in Postgres. The run
@@ -306,18 +321,9 @@ export const dunk = inngest.createFunction(
         // the incoming ruling, so the filter can insist on the winner. The
         // two options are mutually exclusive in the type system, not merely
         // by convention (ExclusiveKeys, InngestStepTools.d.ts:294).
-        if: "async.data.dunkId == event.data.dunkId && async.data.first == true",
-        timeout: CONNOISSEUR_AFTER,
-      }),
-    ]);
-
-    if (!panel) {
-      throw new NonRetriableError(
-        "The Assay Panel did not report within ten minutes. The tea is cold and the panel has gone home."
-      );
-    }
-
-    await ping(11, "batchEvents", "ledger-reported", `${panel.data.measurements} measurements committed in ${panel.data.ledgerWrites} ledger writes.`);
+      if: "async.data.dunkId == event.data.dunkId && async.data.first == true",
+      timeout: CONNOISSEUR_AFTER,
+    });
 
     // ---------------------------------------------------------------------
     // Nobody came. The Connoisseur rules.
@@ -394,12 +400,22 @@ export const dunk = inngest.createFunction(
     // claim in witnessDunk already wrote them, and that write is what decided
     // the race. Two writers to one column is the bug being removed; putting
     // them back here puts the bug back with them.
-    await step.run("record-the-verdict", async () => {
-      await db.update(dunks).set({
+    // Returns the ledger's running totals as a side-effect of the write that
+    // was happening anyway. The run used to report these off the panel event
+    // it waited for; it no longer waits, so this is "as far as the panel had
+    // got when the verdict was filed" -- which is the truth, and sometimes
+    // that truth is zero. Every page reads these from the row, not from here.
+    const filed = await step.run("record-the-verdict", async () => {
+      const [row] = await db.update(dunks).set({
         status: verdict === "survived" ? "survived" : "lost",
         settledAt: new Date(),
         scored: true,
-      }).where(eq(dunks.id, dunkId));
+      }).where(eq(dunks.id, dunkId))
+        .returning({
+          measurements: dunks.measurements,
+          ledgerWrites: dunks.ledgerWrites,
+        });
+      return row ?? { measurements: 0, ledgerWrites: 0 };
     });
 
     await ping(12, "inngest.score.experiment", "scored", `${ruling.by} ruled "${verdict}". That ruling is the experiment's score, arriving long after the variant was chosen.`);
@@ -454,12 +470,12 @@ export const dunk = inngest.createFunction(
       reviewerWasWrong: (verdict === "survived") !== outcome.survived,
       variant,
       doctrine,
-        immersionSeconds: immersion.seconds,
+      immersionSeconds: immersion.seconds,
       soakedMm: outcome.soakedMm,
       criticalMm: outcome.criticalMm,
       capillaryAttempts: capillary.attemptsTaken,
-      ledgerWrites: panel.data.ledgerWrites,
-      measurements: panel.data.measurements,
+      ledgerWrites: filed.ledgerWrites,
+      measurements: filed.measurements,
     };
   }
 );

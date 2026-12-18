@@ -47,9 +47,10 @@ export default function WitnessPage() {
       >
         <p className="text-sm text-muted">
           Each dunk is a workflow that has been parked at{" "}
-          <code className="text-steam">step.waitForEvent</code> for up to
-          forty-eight hours, holding its place and costing nothing, waiting for
-          a human verdict. Your ruling is the event it resumes on. It is then
+          <code className="text-steam">step.waitForEvent</code>, holding its
+          place and costing nothing, waiting for a human verdict. Your ruling is
+          the event it resumes on, and you have about a minute before the
+          Connoisseur rules in your place. It is then
           compared against the Washburn calculation and used to score the
           experiment variant that produced the dunk, hours after that variant
           was chosen, which is the whole reason the run has to be durable.

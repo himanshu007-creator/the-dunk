@@ -100,16 +100,35 @@ export const SEATS = {
   kettle: 2,
   /** Batched writes. Being unhurried is the entire point of batching. */
   ledger: 2,
-  /** Twelve-wide bulk. This is the one that caused the bug; it yields first. */
-  panel: 2,
+  /**
+   * Twelve-wide bulk, and by volume the whole bench: one production window
+   * held 100 runs, 60 of them panellists, for four dunks. Nothing waits on
+   * it any more (see dunk.ts), so the function generating most of the
+   * traffic should be the first to stand aside for the work that does.
+   */
+  panel: 1,
   /** Telemetry for a debounce demonstration. It yields to everything. */
   preview: 1,
   /**
-   * The Coroner. Nobody has ever waited on a death certificate: by the time
-   * it runs, the run it is writing about is already over. One seat, and it
-   * stands down before anything else does.
+   * The Coroner, and the one seat that was wrong.
+   *
+   * The argument for one was that nobody waits on a death certificate. True
+   * about priority, and the wrong conclusion, because of what the shared
+   * count does to a small ceiling: a function with one seat may only start
+   * when the shared active count is ZERO. Not "runs last" -- runs only on a
+   * completely idle bench.
+   *
+   * Which, on a bench the panel keeps busy, is never. Measured: a window
+   * with one FAILED dunk run and zero Coroner runs, and a dunk whose row
+   * still read `assaying` forty minutes after Inngest recorded it FAILED.
+   * The read-side fallback covered it, twelve minutes late, which is exactly
+   * the friction this was supposed to remove.
+   *
+   * Four, then. It is one UPDATE against one row; a large ceiling lets it in
+   * and there is nothing for it to hog. The thing that must always happen
+   * cannot be the thing that yields to everything.
    */
-  coroner: 1,
+  coroner: 4,
 } as const;
 
 /**

@@ -79,6 +79,7 @@ export function Refresh({
     let timer: ReturnType<typeof setInterval> | undefined;
     let polls = 0;
     let inFlight: AbortController | undefined;
+    let resume: ReturnType<typeof setTimeout> | undefined;
     let done = false;
 
     const check = async () => {
@@ -127,18 +128,59 @@ export function Refresh({
       }
     };
 
+    /*
+     * Get out of the way of a navigation the moment one starts.
+     *
+     * Only refreshing on real change made the collision rare, not impossible,
+     * and the collision is nasty out of all proportion: router.refresh()
+     * invalidates the WHOLE Router Cache, so a refresh landing on a soft
+     * navigation already in flight kills it --
+     *
+     *   Failed to fetch RSC payload for /play.
+     *   Falling back to browser navigation. TypeError: Failed to fetch
+     *
+     * -- and a 250ms route change becomes a 4.6 second page load. That is the
+     * "I dunk, then try another one and it hangs" report, and the reason it
+     * came and went is that it needed the two to coincide.
+     *
+     * A pointerdown on a link is the earliest honest signal that a navigation
+     * is about to happen -- earlier than the click, and early enough to abort
+     * the request that would otherwise land on top of it. Capture phase, so
+     * nothing can stop it first. The unmount below is what resumes life on
+     * the next page: this listener only has to stop THIS one.
+     */
+    const onLinkPress = (e: Event) => {
+      const el = e.target as HTMLElement | null;
+      if (!el?.closest?.("a[href]")) return;
+      halt();
+      inFlight?.abort();
+      // Standing down is not the same as giving up. A press is not a promise:
+      // it may be an in-page #anchor, a new tab, or a finger that slid off
+      // and never fired a click, and in all three this page stays exactly
+      // where it is and still has something to watch. So resume shortly --
+      // unless the navigation really happened, in which case the cleanup
+      // below has already cancelled this.
+      clearTimeout(resume);
+      resume = setTimeout(() => {
+        if (!done && !document.hidden) start();
+      }, 1500);
+    };
+
     if (!document.hidden) start();
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("focus", onVisibility);
+    document.addEventListener("pointerdown", onLinkPress, true);
 
     return () => {
       done = true;
       halt();
+      clearTimeout(resume);
       // A poll still in flight when the dunker leaves must not land on a
       // page that no longer exists and refresh a route they are not on.
       inFlight?.abort();
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("focus", onVisibility);
+      document.removeEventListener("pointerdown", onLinkPress, true);
     };
   }, [router, everyMs, stop, pulse, signature, maxPolls]);
 

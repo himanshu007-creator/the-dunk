@@ -49,7 +49,27 @@ describe("the shared bench", () => {
     expect(SEATS.dunk).toBeGreaterThan(SEATS.panel);
     expect(SEATS.registrar).toBeGreaterThan(SEATS.panel);
     expect(SEATS.capillary).toBeGreaterThan(SEATS.preview);
-    expect(SEATS.panel).toBeGreaterThan(SEATS.preview);
+    // Was `panel > preview`. The panel is now level with it at the bottom:
+    // nothing waits on either, and the panel is 60% of all traffic, so it
+    // yields as readily as telemetry does.
+    expect(SEATS.panel).toBeGreaterThanOrEqual(SEATS.preview);
+  });
+
+  it("does not make the Coroner wait for the quiet it will never get", () => {
+    // The trap this file's own comment fell into. A function may start only
+    // while the SHARED active count is below its OWN limit, so a limit of 1
+    // means "only on a completely idle bench" -- not "last in the queue".
+    //
+    // For telemetry that is fine; it is triggered constantly and catches the
+    // gaps. For the Coroner it is fatal, because the Coroner exists to run
+    // when something has just gone wrong, and things go wrong when the bench
+    // is busy. Measured in production: a window containing one FAILED dunk
+    // run and zero Coroner runs, and a row that still read `assaying` forty
+    // minutes after Inngest recorded the failure.
+    //
+    // So: anything whose job is to clean up after trouble needs a ceiling
+    // high enough to start DURING trouble.
+    expect(SEATS.coroner).toBeGreaterThanOrEqual(SEATS.dunk);
   });
 
   it("puts every function on the same key, or there is no shared pool at all", () => {

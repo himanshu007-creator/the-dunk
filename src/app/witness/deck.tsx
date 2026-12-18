@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Draggable, InertiaPlugin, gsap, useGSAP } from "@/lib/gsap";
 import { type WitnessResult, witnessDunk } from "@/app/actions";
 import { Refresh } from "@/app/refresh";
-import { loadMine, loadName, saveName } from "./name";
+import { loadMine, loadName, nameAnswered, saveName } from "./name";
 
 /**
  * The bench, as a deck you can throw.
@@ -55,9 +55,32 @@ const TILT_MAX = 14;
 
 export function Deck({ cases }: { cases: DeckCase[] }) {
   const [name, setName] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
+  /**
+   * The verdict the name form is holding, not merely "a form is open".
+   *
+   * `rule()` used to `return` before filing anything, so the tap that raised
+   * the form was thrown away and you had to rule on the same card twice. The
+   * verdict rides in the state instead, and lands the moment the question is
+   * answered.
+   */
+  const [asking, setAsking] = useState<Verdict | null>(null);
   const [draft, setDraft] = useState("");
-  const [cursor, setCursor] = useState(0);
+  /**
+   * The ids this session has ruled on, rather than how many.
+   *
+   * It was `cursor`, an index, and `remaining = pool.slice(cursor)`. The
+   * index survives a refresh and the list does not: Refresh calls
+   * router.refresh(), a new `cases` arrives with the cards you just ruled on
+   * removed and any new arrival added, and the index now points into a
+   * different list. Rule on three, let a refresh land on a bench of two, and
+   * `slice(3)` is empty -- so the deck announced the bench was clear while
+   * two biscuits sat waiting, until somebody reloaded and reset it to 0.
+   * That is the "judge page hangs, I have to refresh it" report.
+   *
+   * Ids do not have that problem. Whatever the server sends back, the cards
+   * this person has already dealt with are the ones named here.
+   */
+  const [ruled, setRuled] = useState<ReadonlySet<string>>(() => new Set());
   const [pending, setPending] = useState<Pending | null>(null);
   const [said, setSaid] = useState("");
   const [beaten, setBeaten] = useState<WitnessResult | null>(null);
@@ -86,7 +109,10 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
     [cases, mine]
   );
 
-  const remaining = pool.slice(cursor);
+  const remaining = useMemo(
+    () => pool.filter((c) => !ruled.has(c.id)),
+    [pool, ruled]
+  );
   const current = remaining[0];
 
   // Send a ruling that has run out of road. Deliberately fire-and-forget on
@@ -119,31 +145,51 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
     };
   }, [pending, flush]);
 
-  const rule = useCallback(
-    (verdict: Verdict) => {
-      const c = remaining[0];
-      if (!c) return;
-      if (!loadName()) {
-        setAsking(true);
-        return;
-      }
+  /** File a ruling. Shared by the buttons, the swipe, and the name form. */
+  const commit = useCallback(
+    (c: DeckCase, verdict: Verdict, left: number) => {
       // Ruling again closes the window on the last one.
       setPending((prev) => {
         if (prev) void flush(prev);
         return { id: c.id, verdict, label: c.label };
       });
-      setCursor((n) => n + 1);
+      setRuled((prev) => new Set(prev).add(c.id));
       setSaid(
         `Ruled ${verdict === "survived" ? "it held" : "it broke"} on ${c.label}. ` +
-          `${remaining.length - 1} left to rule on.`
+          `${left} left to rule on.`
       );
     },
-    [remaining, flush]
+    [flush]
+  );
+
+  const rule = useCallback(
+    (verdict: Verdict) => {
+      const c = remaining[0];
+      if (!c) return;
+      // nameAnswered(), not loadName(). loadName() is falsy for the empty
+      // string that "Dunk anonymously" writes on /play, so someone who chose
+      // anonymity there was asked again here -- in front of a form with no
+      // way out. witnessDunk already files `loadName() || "a stranger"`, so
+      // the bench could always take an anonymous judge; only this gate could
+      // not. What matters is whether the question has been PUT, not whether
+      // the answer was a name.
+      if (!nameAnswered()) {
+        setAsking(verdict);
+        return;
+      }
+      commit(c, verdict, remaining.length - 1);
+    },
+    [remaining, commit]
   );
 
   const undo = () => {
     if (!pending || sending) return;
-    setCursor((n) => Math.max(0, n - 1));
+    // Put that exact card back, not "whichever one is one position earlier".
+    setRuled((prev) => {
+      const next = new Set(prev);
+      next.delete(pending.id);
+      return next;
+    });
     setSaid(`Took back the ruling on ${pending.label}.`);
     setPending(null);
   };
@@ -177,7 +223,8 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
   }, [rule, asking]);
 
   // Keep the drag handlers off the React render cycle. They are built once,
-  // so they must read through a ref or they close over cursor === 0 forever.
+  // so they must read through a ref or they close over an empty `ruled` set
+  // forever, and every swipe rules on the card that was first at mount.
   const live = useRef({ rule, hasName: false, any: false });
   live.current = { rule, hasName: Boolean(name), any: Boolean(current) };
 
@@ -252,8 +299,8 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
 
   // When the deck empties, focus has to land somewhere real.
   useEffect(() => {
-    if (!current && cursor > 0) done.current?.focus();
-  }, [current, cursor]);
+    if (!current && ruled.size > 0) done.current?.focus();
+  }, [current, ruled]);
 
   if (asking) {
     return (
@@ -262,8 +309,12 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
         setDraft={setDraft}
         onDone={(n) => {
           saveName(n);
-          setName(n);
-          setAsking(false);
+          setName(n || null);
+          const held = asking;
+          setAsking(null);
+          // The tap that raised this form was a verdict. Honour it.
+          const c = remaining[0];
+          if (held && c) commit(c, held, remaining.length - 1);
         }}
       />
     );
@@ -359,7 +410,7 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
           tabIndex={-1}
           className="border border-line p-4 text-sm text-muted outline-none"
         >
-          {cursor > 0
+          {ruled.size > 0
             ? "That is everything waiting. Thank you for ruling."
             : "Nothing is waiting. Every biscuit has been observed."}
         </p>
@@ -500,7 +551,7 @@ function NameGate({
       </label>
       <p className="mt-1 text-sm text-muted">
         It goes on the record beside your verdict. Asked once, then
-        remembered.
+        remembered &mdash; and you can decline.
       </p>
       <div className="mt-3 flex flex-wrap gap-3">
         <input
@@ -520,6 +571,17 @@ function NameGate({
           Right then
         </button>
       </div>
+
+      {/* The way out. There was none: a submit disabled on an empty field and
+          an `if (n)` behind it, so anyone who declined to be named simply
+          could not rule. The record takes "a stranger" perfectly well. */}
+      <button
+        type="button"
+        onClick={() => onDone("")}
+        className="mt-3 inline-flex min-h-11 items-center text-sm text-muted underline decoration-dotted underline-offset-4 hover:text-ink"
+      >
+        Rule anonymously
+      </button>
     </form>
   );
 }

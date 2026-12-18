@@ -31,16 +31,30 @@ const SETTLED = new Set(["survived", "lost", "unobserved", "failed", "cancelled"
 /**
  * How long a non-terminal run may go quiet before it is simply over.
  *
- * Not a tuning knob: the longest wait inside the dunk is the panel's ten
- * minute `step.waitForEvent` timeout, after which the run throws. Nothing
- * legitimate is silent for longer, so twelve minutes is that bound plus
- * slack for a resume that had to queue for a seat at the bench.
+ * Not a tuning knob, and no longer one number. It is whatever the longest
+ * legitimate silence is at the point the run has actually reached, and that
+ * used to be twelve minutes because the dunk sat on the panel's ten-minute
+ * `waitForEvent`. It does not sit on that any more -- nobody waits for the
+ * panel -- so twelve minutes is now pure delay, spent telling somebody the
+ * apparatus is working when it stopped eight minutes ago.
  *
- * The Coroner now marks failures as they happen, and this is what covers the
- * ones that died before it existed -- nine of them, in production -- without
- * writing a reason into the database that nobody actually observed.
+ * `assaying`: the capillary service may legitimately take its whole retry
+ * budget, which is WORST_CASE in capillary-service.ts (94.5s as of writing).
+ * Four minutes is that plus the rest of the pipeline and a queue for a seat.
+ * Deliberately not imported: that module pulls the whole Inngest client in
+ * behind it, and this is a page.
+ *
+ * `awaiting-witness`: bounded by CONNOISSEUR_AFTER, which is one minute,
+ * plus the bot's ruling and the resume queued behind it.
+ *
+ * Both are generous on purpose. Calling a live run dead is a worse error
+ * than admitting a dead one slowly, so these are ceilings, not estimates.
+ *
+ * The Coroner marks failures as they happen -- when it can get a seat, which
+ * is what SEATS.coroner was wrong about -- and this covers the rest.
  */
-const DEAD_AFTER_MS = 12 * 60_000;
+const deadAfterMs = (status: string) =>
+  status === "awaiting-witness" ? 3 * 60_000 : 4 * 60_000;
 
 /*
  * The old list's helpers lived here: STANDING, inferred() and took().
@@ -204,7 +218,7 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
   );
   // The Coroner marks failures as they happen. This catches the ones that
   // died before it existed, and anything it cannot be told about.
-  const stalled = !finished && Date.now() - lastSign > DEAD_AFTER_MS;
+  const stalled = !finished && Date.now() - lastSign > deadAfterMs(dunk.status);
 
   /** Nothing is running and nothing is coming. */
   const over = died || stalled;
@@ -324,15 +338,34 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
           <p className="text-lg text-tea">The biscuit is out of the tea.</p>
           <p className="mx-auto mt-3 max-w-md text-sm text-muted">
             What happened to it is now a question for a stranger. The run is parked
-            at <code className="text-steam">step.waitForEvent</code> for up to
-            forty-eight hours, holding its place, costing nothing, waiting for
-            somebody who has never met you to rule.
+            at <code className="text-steam">step.waitForEvent</code>, holding its
+            place and costing nothing, waiting for somebody who has never met you
+            to rule. If nobody does within a minute, the Connoisseur rules instead
+            &mdash; on exactly what a person would see, so it is regularly wrong.
           </p>
           <p className="mt-4 text-xs text-muted">
             You will not be shown the measurements until they have. That would be
             telling.
           </p>
           <p className="label steeping mt-5">awaiting a stranger</p>
+
+          {/* Nothing here needs watching, and the wait is a minute. Go and do
+              something; the record keeps itself, and /history lists every dunk
+              with the state it is actually in. */}
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-5">
+            <Link
+              href="/play"
+              className="underline-draw inline-flex min-h-11 items-center text-sm text-tea"
+            >
+              Dunk another →
+            </Link>
+            <Link
+              href="/history"
+              className="inline-flex min-h-11 items-center text-sm text-muted underline decoration-dotted underline-offset-4 hover:text-ink"
+            >
+              see all your dunks
+            </Link>
+          </div>
         </section>
       ) : (
         <section className="mt-8 flex flex-col items-center">

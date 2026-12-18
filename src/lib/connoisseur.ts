@@ -34,8 +34,16 @@ import { DEPTH_MAX_MM, POUR_MAX_C, POUR_MIN_C, type Biscuit } from "@/lib/washbu
 /** The name that appears in the ledger, and on the card. */
 export const CONNOISSEUR = "Biscuit-Connoisseur-Bot";
 
-/** How long a dunk sits unloved before the Connoisseur steps in. */
-export const CONNOISSEUR_AFTER = "2m";
+/**
+ * How long a dunk sits unloved before the Connoisseur steps in.
+ *
+ * One minute, down from two. Two was chosen when the dunk also waited on the
+ * twelve-wide assay panel, so the wait a person actually felt was the slower
+ * of the two and shortening this one changed nothing. The panel is off that
+ * path now, so this is the whole of the wait, and it is the number that
+ * decides how long a dunk can go unanswered.
+ */
+export const CONNOISSEUR_AFTER = "1m";
 
 /** Only what a judge can actually see on the card. */
 export type CardFace = {

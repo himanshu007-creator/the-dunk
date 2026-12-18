@@ -64,6 +64,41 @@ const RETRY_AFTER_MS = 1_000;
 /** Must match `retries` below: `attempt` is zero-based, so this is the last. */
 const RETRIES = 10;
 
+/**
+ * The longest this service can legitimately take, for the caller's timeout.
+ *
+ * The parent used to hard-code "1m" and that number was wrong, in a way the
+ * comment beside it admitted and shipped anyway: "the child exhausting its
+ * eleven attempts and this invoke hitting its timeout are a race." They were,
+ * and the race was lost in production -- Render's log has the instrument on
+ * attempt 2 of 11 at 10:43:48 and the parent giving up at 10:44:22. The
+ * biscuit was never measured because the caller stopped asking.
+ *
+ * So the caller imports this instead, and the two cannot drift apart again.
+ *
+ * The arithmetic, from observed executor behaviour: roughly four attempts run
+ * per execution window, then the run is requeued about 28 s later. Eleven
+ * attempts is therefore three windows and two requeues, plus RETRY_AFTER_MS
+ * between attempts, plus a round-trip each -- Inngest to Render and back,
+ * measured at about 2.3 s on the free instance, which is most of it.
+ */
+const ATTEMPTS = RETRIES + 1;
+const PER_WINDOW = 4;
+const REQUEUE_MS = 28_000;
+const ROUND_TRIP_MS = 2_500;
+
+export const WORST_CASE_MS =
+  Math.ceil(ATTEMPTS / PER_WINDOW - 1) * REQUEUE_MS +
+  ATTEMPTS * (RETRY_AFTER_MS + ROUND_TRIP_MS);
+
+/**
+ * The same number as an Inngest duration string, rounded up to the minute.
+ *
+ * Deliberately generous. Being late with a failure costs one dunker one wait;
+ * being early with it throws away a measurement that was going to succeed.
+ */
+export const WORST_CASE = `${Math.ceil(WORST_CASE_MS / 60_000)}m`;
+
 /** Pore structure refuses to be measured in a variety of documented ways. */
 const INSTRUMENT_FAULTS = [
   "Porosimeter reports a negative pore volume. Again.",

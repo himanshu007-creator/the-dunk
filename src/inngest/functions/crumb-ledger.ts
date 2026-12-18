@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { inngest } from "../client";
 import { SEATS, bench } from "@/inngest/flow-control";
 import { db, dunks, ledgerBatches, measurements } from "@/db";
+import { recordStage } from "@/db/queries";
 import { ASSAY_PROPERTIES, assayComplete, assayMeasured } from "../events";
 
 /**
@@ -65,6 +66,24 @@ export const crumbLedger = inngest.createFunction(
       });
 
       if (total.measurements >= ASSAY_PROPERTIES.length) {
+        // The Dunk used to write this line itself, from the payload below,
+        // because it sat and waited for this event. It no longer waits -- a
+        // dunker should not queue behind twelve panellists measuring aroma --
+        // so the only place that still knows these counts is here, which is
+        // also where they were always true first.
+        //
+        // Not a step: the same fire-and-forget as the dunk's own `ping`. A
+        // failed stage note must never cost a measurement that is already
+        // committed to the ledger.
+        void recordStage({
+          dunkId,
+          stage: 11,
+          primitive: "batchEvents",
+          label: "ledger-reported",
+          detail:
+            `${total.measurements} measurements committed in ${total.ledgerWrites} ledger writes.`,
+        });
+
         await step.sendEvent(`panel-complete-${dunkId}`, assayComplete.create({
           dunkId,
           measurements: total.measurements,

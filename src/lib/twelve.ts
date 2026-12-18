@@ -64,7 +64,7 @@ export const TWELVE: Rung[] = [
     day: 4,
     primitive: "step.waitForEvent",
     gag: "Structural integrity is an empirical claim. A stranger must observe it, or the biscuit stays in superposition.",
-    config: `step.waitForEvent("await-the-witness", { event: dunkWitnessed, match: "data.dunkId", timeout: "48h" })`,
+    config: `step.waitForEvent("await-the-witness", { event: dunkWitnessed, if: "async.data.dunkId == event.data.dunkId && async.data.first == true", timeout: CONNOISSEUR_AFTER })`,
     file: "src/inngest/functions/dunk.ts",
     doc: ref("durable-execution/primitives/step-waitforevent", "step.waitForEvent"),
   },

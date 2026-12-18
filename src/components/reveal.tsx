@@ -177,8 +177,8 @@ export function Reveal({
             </span>
           ) : verdict === "unobserved" ? (
             <span className="text-muted">
-              Nobody ever looked. The biscuit stayed in superposition for
-              forty-eight hours and the Apparatus settled it alone.
+              Nobody ever looked. The biscuit stayed in superposition until the
+              wait ran out, and the Apparatus settled it alone.
             </span>
           ) : (
             <span className="text-muted">
