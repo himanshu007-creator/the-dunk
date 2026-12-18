@@ -35,8 +35,7 @@ type Step = {
    * The test is `durationMs`, not the label. A stage's label is written by
    * its first ping and `recordStage` only upserts `detail`, so stage 3 says
    * "capillary-measurement" forever even after it has measured. The
-   * duration is filled in by the next stage closing this one, which is the
-   * only field that actually means finished.
+   * duration is filled in by the next stage closing this one.
    *
    * Stage 4 needs it too: arriving on the bench is not the same as being
    * ruled on, and a run still parked there must read "waiting for a
@@ -45,6 +44,22 @@ type Step = {
    * specimen" -- there is no second half to that one.
    */
   needsDone?: true;
+  /**
+   * A column on the dunk itself that proves this happened, preferred over
+   * the stage row wherever one exists.
+   *
+   * Because a duration does NOT mean success. `ping()` is a bare call, not
+   * a step, so every time the function retries it replays all the pings
+   * before the failure -- and a replayed ping closes whatever stage was
+   * open, stamping a duration on a stage that never finished its work.
+   * Caught with the instrument forced to fail: stage 3 was closed at 59.7s
+   * by a replayed stage 2 ping, and the page told the dunker their biscuit
+   * had been measured when nothing had measured it.
+   *
+   * These columns are written by the step that produced them and by
+   * nothing else, so they cannot be set by a replay that never got there.
+   */
+  fact?: "measured" | "immersed";
   /** Once it has happened. */
   done: string;
   /** While it is happening. */
@@ -53,20 +68,26 @@ type Step = {
 
 const STEPS: Step[] = [
   { stage: 2, done: "The tea is poured and the biscuit accepted", doing: "pouring the tea and finding you a biscuit" },
-  { stage: 3, needsDone: true, done: "The biscuit is measured", doing: "measuring the biscuit" },
-  { stage: 5, needsDone: true, done: "It went into the tea, and came out", doing: "holding it under the tea" },
+  { stage: 3, fact: "measured", done: "The biscuit is measured", doing: "measuring the biscuit" },
+  { stage: 5, fact: "immersed", done: "It went into the tea, and came out", doing: "holding it under the tea" },
   { stage: 4, needsDone: true, done: "It is on the bench, and somebody looked", doing: "waiting for a stranger to rule on it" },
   { stage: null, done: "The verdict is in", doing: "writing the verdict down" },
 ];
 
 export function Progress({
   stages,
+  measured,
+  immersed,
   ruled,
   stalled,
   failureReason,
 }: {
   /** The stages this run reached, and how long each took if it finished. */
   stages: { stage: number; durationMs: number | null }[];
+  /** `criticalMm` is on the dunk: the Capillary Service returned a number. */
+  measured: boolean;
+  /** `immersionSeconds` is on the dunk: it went under and came back out. */
+  immersed: boolean;
   /** Somebody, or the Connoisseur, has ruled. */
   ruled: boolean;
   /** Nothing is running any more and nothing is coming. */
@@ -74,6 +95,7 @@ export function Progress({
   failureReason: string | null;
 }) {
   const reached = STEPS.map((s) => {
+    if (s.fact) return s.fact === "measured" ? measured : immersed;
     if (s.stage === null) return ruled;
     const row = stages.find((r) => r.stage === s.stage);
     if (!row) return false;

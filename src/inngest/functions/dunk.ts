@@ -124,7 +124,39 @@ export const dunk = inngest.createFunction(
     const capillary = await step.invoke("measure-capillary-front", {
       function: capillaryService,
       data: { dunkId, biscuitId, teaTempC, immersionMm: aimedMm },
-      timeout: "5m",
+      // Eleven attempts a second apart is eleven seconds, plus however long
+      // it queues for a seat at the bench. Five minutes was the old budget,
+      // set when a single retry could cost two of them; all it does now is
+      // hide a genuinely wedged invoke for four minutes longer than needed.
+      timeout: "1m",
+    }).catch((err: unknown) => {
+      // Day 2, and the reason this catch exists at all.
+      //
+      // A NonRetriableError thrown by the CHILD ends the child. It does not
+      // end us: `step.invoke` just sees a failed invocation, and the step
+      // retries like any other -- which starts a WHOLE NEW capillary run,
+      // eleven more attempts, and so on through this function's own retry
+      // budget. Observed directly, with the instrument forced to fail: the
+      // child gave up after eleven tries and the parent had a fresh one
+      // running 113ms later.
+      //
+      // The service has already decided this biscuit cannot be measured.
+      // Asking it again, slower, is not a plan. Stop here, so The Coroner
+      // can write it down and the dunker gets an answer rather than a
+      // progress bar.
+      //
+      // One sentence for every way this can go wrong, deliberately. The
+      // child exhausting its eleven attempts and this invoke hitting its
+      // timeout are a race -- eleven attempts take longer than a minute
+      // once the executor starts requeueing them -- and the dunker does not
+      // care which won. They asked for a biscuit to be measured and it was
+      // not. The real cause rides along as `cause`, for the logs.
+      throw new NonRetriableError(
+        "The Capillary Saturation Service could not measure this biscuit. Without the " +
+          "Washburn coefficient there is no dunk to run, so this one stops here and nobody " +
+          "will be asked to rule on it.",
+        { cause: err }
+      );
     });
 
     // ---------------------------------------------------------------------

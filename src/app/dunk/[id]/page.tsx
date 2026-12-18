@@ -229,6 +229,11 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
     reveal && !over ? null : (
       <Progress
         stages={stageRows.map((r) => ({ stage: r.stage, durationMs: r.durationMs }))}
+        // Not a stage duration: a replayed ping can close a stage that never
+        // finished its work. These two columns are written by the step that
+        // produced them and by nothing else.
+        measured={dunk.criticalMm !== null}
+        immersed={dunk.immersionSeconds !== null}
         ruled={ruled}
         stalled={over}
         failureReason={dunk.failureReason}
