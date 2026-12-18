@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { play } from "@/lib/sound";
 import { MOTION, gsap, useGSAP } from "@/lib/gsap";
 import { Teacup } from "@/components/teacup";
@@ -35,6 +35,16 @@ type Props = {
   criticalMm: number;
   doctrine: string;
   witnessedBy: string | null;
+  /**
+   * The same stranger, as a <Who> with their record behind it.
+   *
+   * A node rather than the stats themselves: this is a client component and
+   * Who is not, so the element is built on the server and handed down. The
+   * dramatic sentences above keep the plain string -- a dotted underline
+   * mid-sentence reads as a mistake, and the attribution line is where
+   * somebody actually wonders who this person is.
+   */
+  judge?: ReactNode;
   narration: string | null;
   cupColor: string | null;
   cupText: string | null;
@@ -51,6 +61,7 @@ export function Reveal({
   criticalMm,
   doctrine,
   witnessedBy,
+  judge,
   narration,
   cupColor,
   cupText,
@@ -208,7 +219,9 @@ export function Reveal({
 
       <div className="mt-3 grid gap-px bg-line md:grid-cols-2">
         <div className="bg-void p-5">
-          <p className="label">{witnessedBy ? `${witnessedBy} said` : "the stranger said"}</p>
+          <p className="label">
+            {witnessedBy ? <>{judge ?? witnessedBy} said</> : "the stranger said"}
+          </p>
           <p
             data-beat="ruling"
             className={`display mt-2 text-3xl opacity-0 blur-md ${

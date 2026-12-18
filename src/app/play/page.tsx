@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DunkStage } from "@/components/dunk-stage";
+import { Introduce } from "./introduce";
 import { SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
@@ -19,7 +20,9 @@ export default function Play() {
       </p>
 
       <div className="mt-4 w-full max-w-sm">
-        <DunkStage />
+        <Introduce>
+          <DunkStage />
+        </Introduce>
       </div>
 
       <Link

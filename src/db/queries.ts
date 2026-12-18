@@ -71,6 +71,13 @@ export async function awaitingWitness(limit = 12, notThisDunker?: string) {
       cupText: dunks.cupText,
       immersionMm: dunks.immersionMm,
       requestedDepthMm: dunks.requestedDepthMm,
+
+      // Whose biscuit it is. Safe to show for the same reason the cup is:
+      // a name says nothing about whether it held. It is also the half of
+      // the introduction that was missing -- the dunker already learns who
+      // ruled on theirs, and until now the ruler learned nothing at all.
+      dunkerId: dunks.dunkerId,
+      dunkerName: dunks.dunkerName,
     })
     .from(dunks)
     .where(
@@ -347,3 +354,157 @@ export async function pulseOf(dunkId: string): Promise<Pulse | undefined> {
  */
 export const pulseSignature = (p: Pulse | undefined | null) =>
   p ? `${p.status}|${p.verdict ?? ""}|${p.stages}|${p.findings}|${p.narrated ? 1 : 0}` : "";
+
+/**
+ * What one person has done, on both sides of the bench.
+ *
+ * Four numbers, and "saved" is the one worth defining: a biscuit that came
+ * out of the tea intact. For a dunker that is their own biscuits; for a
+ * judge it is the ones they ruled had held. Same word, same meaning, two
+ * vantage points.
+ */
+export type Standing = {
+  /** Biscuits they sent in. */
+  dunked: number;
+  /** Of those, the ones that survived. */
+  saved: number;
+  /** Biscuits they ruled on. */
+  judged: number;
+  /** Of those, the ones where they and the physics agreed. */
+  rightly: number;
+};
+
+export const EMPTY_STANDING: Standing = { dunked: 0, saved: 0, judged: 0, rightly: 0 };
+
+/**
+ * Standings for a whole page of people, in two queries rather than 4n.
+ *
+ * The bench shows twelve cards at once and the result page shows a judge;
+ * looking each one up on its own would be forty-eight round-trips to Neon
+ * for a hover card nobody may open. Same shape as findingsForMany: hand it
+ * the set, get back a map.
+ *
+ * Identity is deliberately two-headed. A dunker is a cookie, which is
+ * stable and anonymous. A judge was only ever a typed name until
+ * `witnessedById` existed, so the 114 rulings that predate it can be found
+ * by name alone -- and a name is not unique. Rows are matched by id where
+ * there is one and by name where there is not, which is the most honest
+ * thing available and still a guess for two strangers who picked the same
+ * name. The pages that show these numbers say so.
+ */
+export async function standings(
+  people: { key: string; dunkerId?: string | null; name?: string | null }[]
+): Promise<Map<string, Standing>> {
+  const out = new Map<string, Standing>();
+  if (people.length === 0) return out;
+
+  const ids = [...new Set(people.map((p) => p.dunkerId).filter((x): x is string => Boolean(x)))];
+  const names = [...new Set(people.map((p) => p.name).filter((x): x is string => Boolean(x)))];
+
+  const survived = sql<number>`count(*) filter (where ${dunks.verdict} = 'survived')`.mapWith(Number);
+  const agreed = sql<number>`count(*) filter (
+    where (${dunks.verdict} = 'survived') = ${dunks.predictedSurvival}
+  )`.mapWith(Number);
+
+  const [dunkedRows, judgedRows] = await Promise.all([
+    ids.length === 0
+      ? []
+      : db
+          .select({ k: dunks.dunkerId, n: count(), saved: survived })
+          .from(dunks)
+          .where(inArray(dunks.dunkerId, ids))
+          .groupBy(dunks.dunkerId),
+    ids.length === 0 && names.length === 0
+      ? []
+      : db
+          .select({ byId: dunks.witnessedById, byName: dunks.witnessedBy, n: count(), rightly: agreed })
+          .from(dunks)
+          .where(
+            or(
+              ids.length > 0 ? inArray(dunks.witnessedById, ids) : undefined,
+              names.length > 0 ? inArray(dunks.witnessedBy, names) : undefined
+            )
+          )
+          .groupBy(dunks.witnessedById, dunks.witnessedBy),
+  ]);
+
+  const dunkedBy = new Map(dunkedRows.map((r) => [r.k, r]));
+
+  for (const p of people) {
+    const mine = p.dunkerId ? dunkedBy.get(p.dunkerId) : undefined;
+
+    // Grouped by (id, name), so one person can arrive as several rows: a
+    // judge who ruled before the id column existed and again after it has
+    // one row with an id and one without. Prefer the id, fall back to the
+    // name, and never count a row twice.
+    let judged = 0;
+    let rightly = 0;
+    for (const r of judgedRows) {
+      const isMine = r.byId
+        ? r.byId === p.dunkerId
+        : Boolean(p.name) && r.byName === p.name;
+      if (!isMine) continue;
+      judged += r.n;
+      rightly += r.rightly;
+    }
+
+    out.set(p.key, {
+      dunked: mine?.n ?? 0,
+      saved: mine?.saved ?? 0,
+      judged,
+      rightly,
+    });
+  }
+
+  return out;
+}
+
+/** Everything this browser has sent in, newest first. */
+export async function myDunks(dunkerId: string, limit = 60) {
+  return db
+    .select({
+      id: dunks.id,
+      biscuitId: dunks.biscuitId,
+      teaTempC: dunks.teaTempC,
+      immersionSeconds: dunks.immersionSeconds,
+      status: dunks.status,
+      verdict: dunks.verdict,
+      witnessedBy: dunks.witnessedBy,
+      predictedSurvival: dunks.predictedSurvival,
+      createdAt: dunks.createdAt,
+    })
+    .from(dunks)
+    .where(eq(dunks.dunkerId, dunkerId))
+    .orderBy(desc(dunks.createdAt))
+    .limit(limit);
+}
+
+/**
+ * Everything this browser has ruled on, newest first.
+ *
+ * By id, and by name for the rulings that predate the id column. The name
+ * arm is why this takes one: it cannot be read from a cookie.
+ */
+export async function myJudgements(dunkerId: string, name: string | null, limit = 60) {
+  return db
+    .select({
+      id: dunks.id,
+      biscuitId: dunks.biscuitId,
+      teaTempC: dunks.teaTempC,
+      verdict: dunks.verdict,
+      dunkerName: dunks.dunkerName,
+      predictedSurvival: dunks.predictedSurvival,
+      witnessedAt: dunks.witnessedAt,
+      /** True where we know it was this browser, rather than this name. */
+      certain: sql<boolean>`${dunks.witnessedById} is not null`.mapWith(Boolean),
+    })
+    .from(dunks)
+    .where(
+      or(
+        eq(dunks.witnessedById, dunkerId),
+        name ? and(isNull(dunks.witnessedById), eq(dunks.witnessedBy, name)) : undefined
+      )
+    )
+    .orderBy(desc(dunks.witnessedAt))
+    .limit(limit);
+}

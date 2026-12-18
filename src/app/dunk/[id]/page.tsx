@@ -9,9 +9,10 @@ import { Budget } from "./budget";
 import { Progress } from "./progress";
 import { RunTimeline } from "./run-timeline";
 import { elapsedOf, playedStages, spoken } from "./run-shape";
+import { Who } from "@/components/who";
 import { PrimitiveMark } from "@/components/primitive-marks";
 import { DEFAULT_CUP, Teacup } from "@/components/teacup";
-import { findingsFor, oneDunk, pulseSignature, stagesFor } from "@/db/queries";
+import { findingsFor, oneDunk, pulseSignature, stagesFor, standings } from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
 import { TWELVE } from "@/lib/twelve";
 
@@ -172,6 +173,16 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
   const finished = SETTLED.has(dunk.status);
   const settled = finished || ruled;
   const [findings, stageRows] = await Promise.all([findingsFor(id), stagesFor(id)]);
+
+  // Who ruled on this, and what else they have ruled on. Only looked up
+  // once there is somebody to look up -- an unjudged dunk asks nothing.
+  const judgeRecord = dunk.witnessedBy
+    ? (
+        await standings([
+          { key: "judge", dunkerId: dunk.witnessedById, name: dunk.witnessedBy },
+        ])
+      ).get("judge")
+    : undefined;
   const biscuit = biscuitById(dunk.biscuitId);
   /** The stages that actually executed, in the order they did. */
   const played = playedStages(stageRows);
@@ -291,6 +302,16 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
           criticalMm={dunk.criticalMm ?? 0}
           doctrine={dunk.doctrine ?? "unknown doctrine"}
           witnessedBy={dunk.witnessedBy}
+          judge={
+            <Who
+              name={dunk.witnessedBy}
+              standing={judgeRecord}
+              // The rulings that predate witnessedById can only be found by
+              // name, and the card says so rather than overstating it.
+              uncertain={dunk.witnessedById === null}
+              className="text-inherit"
+            />
+          }
           narration={dunk.narration}
         />
       ) : over ? (

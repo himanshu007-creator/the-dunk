@@ -11,8 +11,8 @@ import {
  *
  * The Capillary Saturation Service is the flakiest dependency in the kitchen,
  * because measuring the hydraulic pore diameter of a baked crumb is genuinely
- * difficult and the instrument is genuinely unreliable. It fails roughly two
- * times in five. Ten retries is not paranoia, it is experience.
+ * difficult and the instrument is genuinely unreliable. It fails about one
+ * time in seven. Ten retries is not paranoia, it is experience.
  *
  * Invoked by the orchestrator rather than fired as an event, because the
  * orchestrator cannot proceed without the number: fan-out returns nothing,
@@ -23,23 +23,43 @@ import {
  * How often the instrument fails, and how long it sulks before it will try
  * again.
  *
- * The fault rate is the gag and it stays. The DELAY is what went wrong: a
- * plain `throw` hands the retry schedule to Inngest, whose backoff is
- * exponential. That is right for a real flaky dependency -- backing off is
- * how you stop hammering something that is struggling -- and badly wrong
- * here, because this instrument is not struggling. It is a coin flip. There
- * is nothing to back off FROM, so every doubling was time the dunker spent
- * watching "measuring the biscuit" for no reason at all.
+ * Both numbers are here because this step was, by a long way, the slowest
+ * thing in the Apparatus: 32 SECONDS on average across 78 production dunks,
+ * a p90 of 117s and a worst case of 300s -- the invoke timeout -- while
+ * every other stage in the same run finished in under 400ms.
  *
- * Measured across 78 production dunks before this changed: this one step
- * averaged 32 SECONDS, with a p90 of 117s and a worst case of 300s, which is
- * the invoke timeout -- while every other stage in the same run finished in
- * under 400ms. Seven dunks never got past it.
+ * It took two goes to get right, and the first go had the wrong culprit.
  *
- * Naming the delay instead caps the whole retry budget at eleven seconds,
- * and the common case at about half a second.
+ * RETRY_AFTER_MS fixed the obvious half. A plain `throw` hands the retry
+ * schedule to Inngest, whose backoff is exponential: correct for a real
+ * dependency that is struggling, wrong for one that is a coin flip, because
+ * there is nothing to back off FROM. Naming the delay caps the retry budget
+ * at eleven seconds instead of five minutes.
+ *
+ * FAULT_RATE is the half that actually mattered, and the measurement that
+ * found it is the one worth keeping. Take only the dunks that succeeded on
+ * their FIRST attempt -- no retry, no backoff, none of the above involved:
+ *
+ *     n=69   min 391ms   median 1463ms   p90 9352ms   max 36497ms
+ *
+ * A measurement that never retried still took half a minute. So the cost is
+ * not BETWEEN the attempts, it is IN each one. `step.invoke` is a whole
+ * child run: Inngest schedules it, calls the worker, takes the answer,
+ * resumes the parent, calls the worker again. Measured with nothing else in
+ * flight that round-trip averages 2.3s, and Render's free single instance
+ * is most of it.
+ *
+ * Which makes the fault rate the real lever, because a fault does not buy
+ * one cheap retry -- it buys another entire round-trip. At 0.4 the expected
+ * attempt count was 1.67, so the average dunk paid for two of them. At 0.15
+ * it is 1.18, and the chance of needing three or more falls from 16% to
+ * 2.2%.
+ *
+ * The gag survives: the instrument is still unreliable, retries: 10 is still
+ * real and still fires. It just stopped charging the dunker two round-trips
+ * for the privilege of watching a progress bar.
  */
-const FAULT_RATE = 0.4;
+const FAULT_RATE = 0.15;
 const RETRY_AFTER_MS = 1_000;
 /** Must match `retries` below: `attempt` is zero-based, so this is the last. */
 const RETRIES = 10;

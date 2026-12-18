@@ -19,3 +19,21 @@ export async function dunkerId(): Promise<string> {
   }
   return id;
 }
+
+/**
+ * The name this browser rules and dunks under, if it has given one.
+ *
+ * Written by saveName() on the client; read here so /history can find the
+ * rulings that predate the witnessedById column. Absent is a perfectly
+ * normal answer -- plenty of people dunk anonymously.
+ */
+export async function dunkerName(): Promise<string | null> {
+  const jar = await cookies();
+  const raw = jar.get("dunker_name")?.value;
+  if (!raw) return null;
+  try {
+    return decodeURIComponent(raw).slice(0, 40) || null;
+  } catch {
+    return null;
+  }
+}

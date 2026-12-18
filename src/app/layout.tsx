@@ -136,6 +136,10 @@ const jsonLd = {
 // bar reads as unconsidered.
 const NAV = [
   ["/physics", "the physics"],
+  // Both roles land here: what you dunked and what you ruled on, together.
+  // One array feeds the bar and the burger panel, so it cannot appear in
+  // one and be missing from the other.
+  ["/history", "your record"],
 ] as const;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

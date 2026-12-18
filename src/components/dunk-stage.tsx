@@ -18,7 +18,7 @@ import {
 } from "@/components/teacup";
 import { CupCustomiser, type Cup, DEFAULT_CUP_STATE, loadCup, saveCup } from "@/components/cup-customiser";
 import { previewDunk, requestDunk } from "@/app/actions";
-import { rememberMine } from "@/app/witness/name";
+import { loadName, rememberMine } from "@/app/witness/name";
 import {
   BISCUITS,
   DEPTH_MAX_MM,
@@ -408,6 +408,10 @@ export function DunkStage({
             teaTempC: tempC,
             requestedSeconds: Number(seconds.toFixed(2)),
             requestedDepthMm: Number(depthMm.toFixed(2)),
+            // Read here rather than from state: the gate on /play writes it
+            // to the same key the bench uses, so whichever side of the app
+            // asked first, both roles answer to one name.
+            ...(loadName() ? { dunkerName: loadName() } : {}),
             ...(cup.color ? { cupColor: cup.color } : {}),
             ...(cup.text ? { cupText: cup.text } : {}),
           }),

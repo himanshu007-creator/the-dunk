@@ -12,11 +12,69 @@ export function loadName(): string {
   }
 }
 
-export function saveName(name: string) {
+/**
+ * Whether they have been asked at all, which is not the same as having a
+ * name.
+ *
+ * Someone who chose to dunk anonymously stores an empty string, and
+ * `loadName()` cannot tell that apart from never having been asked -- so
+ * without this the /play gate would ask them again on every single visit,
+ * which is precisely the nag it was built to avoid. The key EXISTING is the
+ * answer; what is in it is a separate question.
+ */
+export function nameAnswered(): boolean {
   try {
-    localStorage.setItem(KEY, name.slice(0, 40));
+    return localStorage.getItem(KEY) !== null;
+  } catch {
+    // No storage at all: treat it as answered so nobody is trapped behind a
+    // form that cannot remember them.
+    return true;
+  }
+}
+
+/**
+ * The same name, in a cookie, so the server can read it.
+ *
+ * /history has to ask "what has this person ruled on?", and the honest
+ * answer for rulings made before `witnessedById` existed is "the ones filed
+ * under this name" -- which a server component cannot know, because
+ * localStorage is not sent with the request. One cookie fixes that.
+ *
+ * Deliberately not HttpOnly: the client is the one writing it, and it holds
+ * a name somebody chose to print next to their verdicts, not a credential.
+ */
+export const NAME_COOKIE = "dunker_name";
+
+export function saveName(name: string) {
+  const trimmed = name.slice(0, 40);
+  try {
+    localStorage.setItem(KEY, trimmed);
   } catch {
     // A refused write just means they get asked again next visit.
+  }
+  try {
+    document.cookie =
+      `${NAME_COOKIE}=${encodeURIComponent(trimmed)}; path=/; max-age=${60 * 60 * 24 * 365}; samesite=lax`;
+  } catch {
+    // Cookies off. /history then falls back to id-only matching, which is
+    // correct, just thinner for anything ruled before this existed.
+  }
+}
+
+/**
+ * True when localStorage knows a name the cookie does not.
+ *
+ * Only possible for people who judged before the cookie existed. /history
+ * uses it to heal itself once, rather than showing them none of the rulings
+ * they actually made.
+ */
+export function cookieBehindName(): boolean {
+  try {
+    const stored = localStorage.getItem(KEY);
+    if (!stored) return false;
+    return !document.cookie.split("; ").some((c) => c.startsWith(`${NAME_COOKIE}=`));
+  } catch {
+    return false;
   }
 }
 

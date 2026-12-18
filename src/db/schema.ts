@@ -34,6 +34,15 @@ export const dunks = pgTable("dunks", {
   // The ruling of a stranger, which is the only thing that counts.
   verdict: text("verdict"),
   witnessedBy: text("witnessed_by"),
+  /**
+   * The judge's `dunker` cookie, so a person can be shown what they ruled on.
+   *
+   * `witnessedBy` is a name somebody typed, which is fine for printing and
+   * useless for asking "what have I judged?" -- names are not unique and a
+   * person can change theirs between rulings. Rows written before this
+   * column existed have it null, and /history says so rather than guessing.
+   */
+  witnessedById: text("witnessed_by_id"),
   witnessedAt: timestamp("witnessed_at"),
   scored: boolean("scored").notNull().default(false),
 
@@ -49,6 +58,9 @@ export const dunks = pgTable("dunks", {
 }, (t) => [
   index("dunks_status_idx").on(t.status),
   index("dunks_created_idx").on(t.createdAt),
+  // /history reads both of these by equality, every visit.
+  index("dunks_dunker_idx").on(t.dunkerId),
+  index("dunks_witness_idx").on(t.witnessedById),
 ]);
 
 /** What the Assay Panel found. Written in batches of five. */

@@ -11,7 +11,9 @@ import {
   awaitingWitness,
   findingsForMany,
   reviewerAccuracy,
+  standings,
 } from "@/db/queries";
+import { Who } from "@/components/who";
 import { biscuitById } from "@/lib/washburn";
 
 export const metadata: Metadata = {
@@ -78,6 +80,13 @@ async function Queue() {
   ]);
   const evidence = await findingsForMany(queue.map((d) => d.id));
 
+  // One query for the whole deck, not one per card. Keyed by dunk id
+  // because two cards can belong to the same dunker and each still needs
+  // its own lookup to be trivial at render time.
+  const records = await standings(
+    queue.map((d) => ({ key: d.id, dunkerId: d.dunkerId, name: d.dunkerName }))
+  );
+
   // The card faces are rendered here, on the server, and handed to the deck
   // as props. The deck owns the throwing, the order and the undo; it does
   // not own the evidence.
@@ -101,6 +110,17 @@ async function Queue() {
             </Link>
             <span className="text-xs text-muted">{d.doctrine}</span>
           </div>
+
+          {/* Whose biscuit this is. The dunker already finds out who ruled
+              on theirs; until now the ruling went the other way in silence. */}
+          <p className="mt-1 text-xs text-muted">
+            dunked by{" "}
+            <Who
+              name={d.dunkerName}
+              standing={records.get(d.id)}
+              className="text-xs text-ink"
+            />
+          </p>
 
           {biscuit ? <p className="mt-1 text-xs text-muted">{biscuit.note}</p> : null}
 

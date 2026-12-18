@@ -78,9 +78,14 @@ export async function witnessDunk(
   // WHERE against the committed row, finds `verdict` is no longer null and
   // matches nothing. No transaction, no SELECT ... FOR UPDATE, no advisory
   // lock, no second source of truth.
+  // The same cookie the dunk was filed under. It costs nothing here and it
+  // is the only thing that can answer "what have I ruled on?" later: the
+  // name beside it is typed, and two strangers called Sam are two strangers.
+  const me = await dunkerId();
+
   const [claimed] = await db
     .update(dunks)
-    .set({ verdict, witnessedBy: by, witnessedAt: new Date() })
+    .set({ verdict, witnessedBy: by, witnessedById: me, witnessedAt: new Date() })
     .where(and(eq(dunks.id, dunkId), isNull(dunks.verdict)))
     .returning({ id: dunks.id });
 

@@ -89,8 +89,13 @@ export const SEATS = {
   dunk: 4,
   /** A ruling is latency-critical too: a stranger is waiting on the response. */
   registrar: 3,
-  /** The Dunk is blocked on this. Starving it starves the dunk. */
-  capillary: 3,
+  /**
+   * The Dunk is blocked on this. Starving it starves the dunk -- and at 3 it
+   * was starving itself, queueing behind the very run that was waiting for
+   * it. Level with `dunk`, which keeps the invariant below intact: the
+   * largest seat here is still 4, still under PLAN_CEILING.
+   */
+  capillary: 4,
   /** Prose. Nobody has ever waited on an adjective. */
   kettle: 2,
   /** Batched writes. Being unhurried is the entire point of batching. */
