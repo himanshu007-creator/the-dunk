@@ -284,3 +284,66 @@ export async function stagesFor(dunkId: string) {
     .where(eq(dunkStages.dunkId, dunkId))
     .orderBy(dunkStages.stage);
 }
+
+/* -------------------------------------------------------------------------
+ * The pulse.
+ *
+ * /dunk/[id] used to stay current by calling router.refresh() on a timer.
+ * That works, and it costs far more than it looks: router.refresh()
+ * invalidates the WHOLE Router Cache, so every two seconds it threw away
+ * every prefetched link on the page and they all fetched themselves again.
+ * Measured on a stuck dunk, that was 23-25 requests per ten seconds for a
+ * run that had been dead for hours -- and when one of those landed on top of
+ * a navigation the dunker had just started, the navigation died with
+ * "Failed to fetch RSC payload ... Falling back to browser navigation" and
+ * took 4.6 seconds instead of 250 milliseconds.
+ *
+ * So the page polls this instead: one short string, over plain fetch, which
+ * the Router Cache knows nothing about. router.refresh() is called only when
+ * the string changes, which across a whole run is about four times rather
+ * than a hundred and twenty.
+ *
+ * Everything that can visibly change on that page is in the signature. The
+ * two counts are scalar subqueries on indexed columns rather than joins,
+ * because this runs every couple of seconds and renders nothing.
+ * ---------------------------------------------------------------------- */
+
+export type Pulse = {
+  status: string;
+  verdict: string | null;
+  stages: number;
+  findings: number;
+  narrated: boolean;
+};
+
+export async function pulseOf(dunkId: string): Promise<Pulse | undefined> {
+  const [row] = await db
+    .select({
+      status: dunks.status,
+      verdict: dunks.verdict,
+      // Written out rather than interpolated: inside a correlated subquery
+      // drizzle emits `${dunkStages.dunkId}` as a bare "dunk_id", which is
+      // ambiguous against the outer dunks row and the query simply fails.
+      // Same trade writeStage() already makes a few lines down.
+      stages: sql<number>`(
+        select count(*) from dunk_stages where dunk_stages.dunk_id = dunks.id
+      )`.mapWith(Number),
+      findings: sql<number>`(
+        select count(*) from measurements where measurements.dunk_id = dunks.id
+      )`.mapWith(Number),
+      narrated: sql<boolean>`dunks.narration is not null`.mapWith(Boolean),
+    })
+    .from(dunks)
+    .where(eq(dunks.id, dunkId))
+    .limit(1);
+  return row;
+}
+
+/**
+ * One formatter, used by the page that renders the signature and by the
+ * route that serves it, so the two can never disagree about what counts as
+ * a change. A page comparing a differently-built string would refresh on
+ * every single poll, which is the bug this whole mechanism removes.
+ */
+export const pulseSignature = (p: Pulse | undefined | null) =>
+  p ? `${p.status}|${p.verdict ?? ""}|${p.stages}|${p.findings}|${p.narrated ? 1 : 0}` : "";

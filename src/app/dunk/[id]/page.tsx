@@ -1,19 +1,45 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Refresh } from "@/app/refresh";
 import { Reveal } from "@/components/reveal";
 import { Interventions } from "./buttons";
 import { Disclosure } from "@/components/disclosure";
 import { Budget } from "./budget";
+import { Progress } from "./progress";
 import { RunTimeline } from "./run-timeline";
+import { elapsedOf, playedStages, spoken } from "./run-shape";
+import { PrimitiveMark } from "@/components/primitive-marks";
 import { DEFAULT_CUP, Teacup } from "@/components/teacup";
-import { findingsFor, oneDunk, stagesFor } from "@/db/queries";
+import { findingsFor, oneDunk, pulseSignature, stagesFor } from "@/db/queries";
 import { biscuitById } from "@/lib/washburn";
 import { TWELVE } from "@/lib/twelve";
 
 type Dunk = NonNullable<Awaited<ReturnType<typeof oneDunk>>>;
 
-const SETTLED = new Set(["survived", "lost", "unobserved"]);
+/**
+ * Statuses that mean the run is over, one way or another.
+ *
+ * `failed` and `cancelled` are new, and until The Coroner existed nothing
+ * ever wrote them -- which is why a run that threw left its row saying
+ * "assaying" and this page told the dunker it was still working for as long
+ * as they cared to watch.
+ */
+const SETTLED = new Set(["survived", "lost", "unobserved", "failed", "cancelled"]);
+
+/**
+ * How long a non-terminal run may go quiet before it is simply over.
+ *
+ * Not a tuning knob: the longest wait inside the dunk is the panel's ten
+ * minute `step.waitForEvent` timeout, after which the run throws. Nothing
+ * legitimate is silent for longer, so twelve minutes is that bound plus
+ * slack for a resume that had to queue for a seat at the bench.
+ *
+ * The Coroner now marks failures as they happen, and this is what covers the
+ * ones that died before it existed -- nine of them, in production -- without
+ * writing a reason into the database that nobody actually observed.
+ */
+const DEAD_AFTER_MS = 12 * 60_000;
 
 /*
  * The old list's helpers lived here: STANDING, inferred() and took().
@@ -41,14 +67,22 @@ export async function generateMetadata({
   const name = biscuit?.name ?? "A biscuit";
 
   const held = dunk?.predictedSurvival;
-  const title =
-    held === null || held === undefined
+  // A run The Coroner has closed is not "still in the tea". That title goes
+  // out on every shared link and every OG card, so it is the one place a
+  // dead run must not keep claiming to be alive.
+  const stopped = dunk?.status === "failed" || dunk?.status === "cancelled";
+  const title = stopped
+    ? `${name}: the run stopped`
+    : held === null || held === undefined
       ? `${name} is still in the tea`
       : held
         ? `${name} held`
         : `${name} was lost`;
 
-  const description = dunk
+  const description = stopped
+    ? dunk?.failureReason ??
+      "The Apparatus stopped before it reached a verdict. Nothing will be ruled on."
+    : dunk
     ? `Dunked at ${dunk.teaTempC.toFixed(0)} °C for ` +
       `${dunk.immersionSeconds?.toFixed(1) ?? "?"} s${dunk.doctrine ? `, ${dunk.doctrine} doctrine` : ""}. ` +
       (dunk.soakedMm !== null && dunk.criticalMm !== null
@@ -82,12 +116,40 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
   const dunk = await oneDunk(id);
 
   if (!dunk) {
+    // No row yet. Usually that is the second between the event being sent
+    // and the run inserting it -- but it is also what a mistyped or stale
+    // link looks like, and that one never resolves. So it gives up out loud
+    // after thirty seconds rather than spinning at somebody forever.
     return (
       <>
-        <Refresh everyMs={1500} />
-        <p className="label steeping">
-          The Apparatus has been told. Waiting for it to open the record…
-        </p>
+        <Refresh
+          pulse={`/api/pulse/${id}`}
+          signature=""
+          everyMs={1500}
+          maxPolls={20}
+          exhausted={
+            <div className="panel mt-6 p-6">
+              <p className="text-lost">
+                There is no record under this reference.
+              </p>
+              <p className="mt-2 text-sm text-muted">
+                Either the link is wrong, or the Apparatus never opened one.
+                Nothing was dunked, so there is nothing to show and nothing to
+                rule on.
+              </p>
+              <Link
+                href="/play"
+                className="underline-draw mt-4 inline-flex min-h-11 items-center text-sm text-tea"
+              >
+                Dunk one yourself →
+              </Link>
+            </div>
+          }
+        >
+          <p className="label steeping">
+            The Apparatus has been told. Waiting for it to open the record…
+          </p>
+        </Refresh>
       </>
     );
   }
@@ -107,16 +169,88 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
   // run has actually finished, because the Kettle's narration lands later
   // still and freezing the page at first sight of a verdict would lose it.
   const ruled = dunk.verdict === "survived" || dunk.verdict === "lost";
-  const shownVerdict = ruled ? dunk.verdict : dunk.status;
-  const settled = SETTLED.has(dunk.status) || ruled;
   const finished = SETTLED.has(dunk.status);
+  const settled = finished || ruled;
   const [findings, stageRows] = await Promise.all([findingsFor(id), stagesFor(id)]);
-  /** Stage number -> what that stage actually did on this run. */
   const biscuit = biscuitById(dunk.biscuitId);
+  /** The stages that actually executed, in the order they did. */
+  const played = playedStages(stageRows);
+
+  // ---------------------------------------------------------------------
+  // Is this run over, and did it end with anything to show?
+  //
+  // Those are two questions and the page used to conflate them. A run can
+  // be over with a full result (the usual case), over with a partial one
+  // (a verdict arrived but the run died before filing it -- there is one
+  // of those in production), or over with nothing at all.
+  // ---------------------------------------------------------------------
+  const died = dunk.status === "failed" || dunk.status === "cancelled";
+
+  /** The last time anything at all happened on this run. */
+  const lastSign = Math.max(
+    +new Date(dunk.createdAt),
+    ...stageRows.map((r) => +new Date(r.startedAt) + (r.durationMs ?? 0))
+  );
+  // The Coroner marks failures as they happen. This catches the ones that
+  // died before it existed, and anything it cannot be told about.
+  const stalled = !finished && Date.now() - lastSign > DEAD_AFTER_MS;
+
+  /** Nothing is running and nothing is coming. */
+  const over = died || stalled;
+
+  /**
+   * What there is to reveal, if anything.
+   *
+   * This used to be `shownVerdict = ruled ? verdict : status`, cast to the
+   * verdict union at the call site. That cast is now actively dangerous:
+   * with `failed` and `cancelled` in SETTLED, a dead run would have walked
+   * into the Reveal as the string "failed" and been rendered as "a stranger
+   * said it broke", which nobody said. An object or null instead, so the
+   * reveal only happens when there is genuinely something to reveal and the
+   * two values travel together.
+   */
+  const outcome: "survived" | "lost" | "unobserved" | null = ruled
+    ? (dunk.verdict as "survived" | "lost")
+    : dunk.status === "survived" || dunk.status === "lost"
+      ? dunk.status
+      : dunk.status === "unobserved"
+        ? "unobserved"
+        : null;
+  const reveal =
+    outcome !== null && dunk.predictedSurvival !== null
+      ? { outcome, predictedSurvival: dunk.predictedSurvival }
+      : null;
+
+  // Shown unless the run finished cleanly, in which case the reveal is the
+  // answer and a full progress bar underneath it is noise. When the run
+  // died but still has a result, it goes BELOW the reveal: the dunker gets
+  // what they came for first, and the bad news about the run second.
+  const progress =
+    reveal && !over ? null : (
+      <Progress
+        stages={stageRows.map((r) => ({ stage: r.stage, durationMs: r.durationMs }))}
+        ruled={ruled}
+        stalled={over}
+        failureReason={dunk.failureReason}
+      />
+    );
 
   return (
     <>
-      <Refresh stop={finished} everyMs={2000} />
+      <Refresh
+        pulse={`/api/pulse/${id}`}
+        // Built by the same formatter the route answers with, so this only
+        // moves when something a reader would notice has moved.
+        signature={pulseSignature({
+          status: dunk.status,
+          verdict: dunk.verdict,
+          stages: stageRows.length,
+          findings: findings.length,
+          narrated: dunk.narration !== null,
+        })}
+        stop={finished || stalled}
+        everyMs={2000}
+      />
 
       <h1 className="label">
         {biscuit?.name ?? dunk.biscuitId}
@@ -124,19 +258,24 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
         {dunk.immersionSeconds ? ` · ${dunk.immersionSeconds.toFixed(1)} s under` : ""}
         {dunk.immersionMm ? ` · ${dunk.immersionMm.toFixed(0)} mm deep` : ""}
       </h1>
-      {settled ? (
+      {/* Only where there is an outcome to have read right. Asking it of a
+          run that was cancelled mid-sleep is asking about a test nobody
+          ever sat. */}
+      {reveal ? (
         <p className="mt-2 text-sm text-muted">
           The tea was {dunk.teaTempC.toFixed(0)} °C. Did you read the steam right?
         </p>
       ) : null}
 
+      {reveal ? null : progress}
+
       {/* ---------------------------------------------------------------- */}
       {/* Settled: the reveal. Numbers appear here and nowhere earlier.     */}
       {/* ---------------------------------------------------------------- */}
-      {settled && dunk.predictedSurvival !== null ? (
+      {reveal ? (
         <Reveal
-          verdict={shownVerdict as "survived" | "lost" | "unobserved"}
-          predictedSurvival={dunk.predictedSurvival}
+          verdict={reveal.outcome}
+          predictedSurvival={reveal.predictedSurvival}
           biscuitId={dunk.biscuitId}
           tempC={dunk.teaTempC}
           seconds={dunk.immersionSeconds}
@@ -149,6 +288,11 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
           witnessedBy={dunk.witnessedBy}
           narration={dunk.narration}
         />
+      ) : over ? (
+        // Nothing to reveal and nothing still running. The progress box
+        // above has already said so, in words, with a way out; repeating it
+        // here in the Apparatus's voice would be the third time.
+        null
       ) : dunk.status === "awaiting-witness" ? (
         <section className="panel mt-8 p-6 text-center">
           <p className="text-lg text-tea">The biscuit is out of the tea.</p>
@@ -163,10 +307,6 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
             telling.
           </p>
           <p className="label steeping mt-5">awaiting a stranger</p>
-        </section>
-      ) : dunk.status === "cancelled" || dunk.failureReason ? (
-        <section className="panel mt-8 p-6">
-          <p className="text-lost">{dunk.failureReason ?? "The dunk was called off."}</p>
         </section>
       ) : (
         <section className="mt-8 flex flex-col items-center">
@@ -189,6 +329,10 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
         </section>
       )}
 
+      {/* A run that died still holding a result: the dunker gets what they
+          came for above, and only then learns the Apparatus never filed it. */}
+      {reveal ? progress : null}
+
       {/* ---------------------------------------------------------------- */}
       {/* Everything technical, folded away. A visitor who only wanted to    */}
       {/* dunk a biscuit never has to open this; an engineer opens it once   */}
@@ -201,6 +345,28 @@ async function Record({ params }: { params: PageProps<"/dunk/[id]">["params"] })
           findings.length === 0
             ? "Every stage this biscuit passed through, how long each one took, and the panel's measurements once it reports."
             : `Every stage this biscuit passed through, how long each one took, and all ${findings.length} measurements the panel took on it.`
+        }
+        preview={
+          played.length === 0 ? null : (
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              {/* The run itself, in the order it happened, at the size of a
+                  row of stamps. Same marks, same order as the timeline
+                  behind the door, built from the same helper. */}
+              <span className="flex flex-wrap items-center gap-1.5">
+                {played.map((r) => (
+                  <PrimitiveMark
+                    key={r.stage}
+                    day={r.stage}
+                    className="h-4 w-4 shrink-0 text-tea"
+                  />
+                ))}
+              </span>
+              <span className="tnum text-xs text-muted">
+                {played.length} stages &middot; {spoken(elapsedOf(played))}
+                {findings.length > 0 ? ` · ${findings.length} measurements` : ""}
+              </span>
+            </span>
+          )
         }
       >
         {/* Shown without being asked for, because it is the one piece of

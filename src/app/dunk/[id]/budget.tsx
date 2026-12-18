@@ -21,6 +21,7 @@ const SEATING: { name: string; seats: number; why: string }[] = [
   { name: "The Crumb Ledger", seats: SEATS.ledger, why: "batching means unhurried" },
   { name: "The Assay Panel", seats: SEATS.panel, why: "twelve at once, and bulk yields" },
   { name: "Risk Preview", seats: SEATS.preview, why: "nothing reads the result" },
+  { name: "The Coroner", seats: SEATS.coroner, why: "the run it writes up is already over" },
 ];
 
 const OURS = Math.max(...SEATING.map((r) => r.seats));
@@ -49,8 +50,9 @@ export function Budget() {
 
       <p className="mt-3 max-w-prose text-sm text-muted">
         Inngest&apos;s free plan runs {PLAN_CEILING} steps at once across the
-        whole account. All seven functions draw from one shared pool, and each
-        is allowed a different share of it. Nothing here ever takes the{" "}
+        whole account. All {SEATING.length} functions draw from one shared
+        pool, and each is allowed a different share of it. Nothing here ever
+        takes the{" "}
         {PLAN_CEILING}
         <sup>th</sup> seat, so the ceiling is unreachable by construction
         rather than by good behaviour.

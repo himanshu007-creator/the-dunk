@@ -9,12 +9,23 @@
 export function Disclosure({
   summary,
   hint,
+  preview,
   children,
   open = false,
   className = "",
 }: {
   summary: string;
   hint?: string;
+  /**
+   * A glimpse of what is inside, shown only while it is shut.
+   *
+   * A closed disclosure is a promise, and "See how it went" with a plus
+   * sign on the far right of an otherwise empty bar is a promise with no
+   * evidence behind it -- the widest, emptiest thing on the page. Showing a
+   * few of the actual contents is the difference between a door and a door
+   * with a window in it. Hidden once open, where the real thing is better.
+   */
+  preview?: React.ReactNode;
   children: React.ReactNode;
   open?: boolean;
   className?: string;
@@ -22,9 +33,12 @@ export function Disclosure({
   return (
     <details open={open} className={`group panel-surface ${className}`}>
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 transition-colors hover:bg-tea/5 focus-visible:bg-tea/5">
-        <span>
+        <span className="min-w-0">
           <span className="block text-base text-ink">{summary}</span>
           {hint ? <span className="mt-1 block text-xs text-muted">{hint}</span> : null}
+          {preview ? (
+            <span className="mt-4 block group-open:hidden">{preview}</span>
+          ) : null}
         </span>
         <span
           aria-hidden="true"

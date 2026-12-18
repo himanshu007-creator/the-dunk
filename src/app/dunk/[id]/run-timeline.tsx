@@ -3,7 +3,18 @@
 import { useId, useRef, useState } from "react";
 import { gsap, useGSAP } from "@/lib/gsap";
 import { PrimitiveMark } from "@/components/primitive-marks";
+import {
+  BREAK_MS,
+  STANDING,
+  type StageRow,
+  elapsedOf,
+  playedStages,
+  spoken,
+  took,
+} from "./run-shape";
 import type { Rung } from "@/lib/twelve";
+
+export type { StageRow };
 
 /**
  * The run, as it actually happened.
@@ -32,33 +43,8 @@ import type { Rung } from "@/lib/twelve";
  * other nine readable.
  */
 
-export type StageRow = {
-  stage: number;
-  primitive: string;
-  label: string;
-  detail: string;
-  startedAt: string | Date;
-  durationMs: number | null;
-};
-
-/** Days that never fire. They hold for the whole run. */
-const STANDING = [6, 8, 10];
-
 /** Below this, a bar would be thinner than its own border. */
 const MIN_PERCENT = 6;
-
-/** Anything longer than this is drawn as a break, not to scale. */
-const BREAK_MS = 15_000;
-
-const took = (ms: number | null) =>
-  ms === null ? null : ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
-
-/** Elapsed, spoken the way a person would say it. */
-function spoken(ms: number): string {
-  if (ms < 1000) return `${ms} milliseconds`;
-  if (ms < 90_000) return `${(ms / 1000).toFixed(1)} seconds`;
-  return `${Math.round(ms / 60_000)} minutes`;
-}
 
 export function RunTimeline({ rungs, rows }: { rungs: Rung[]; rows: StageRow[] }) {
   const uid = useId();
@@ -75,9 +61,7 @@ export function RunTimeline({ rungs, rows }: { rungs: Rung[]; rows: StageRow[] }
   const byDay = new Map(rungs.map((r) => [r.day, r]));
 
   // The honest order: when it started, not what it is numbered.
-  const played = [...rows]
-    .filter((r) => !STANDING.includes(r.stage))
-    .sort((a, b) => +new Date(a.startedAt) - +new Date(b.startedAt));
+  const played = playedStages(rows);
 
   // Widths. A long wait is capped rather than scaled, and the cap is stated
   // on the bar itself so nobody reads the chart as a lie.
@@ -86,7 +70,7 @@ export function RunTimeline({ rungs, rows }: { rungs: Rung[]; rows: StageRow[] }
   const widths = weights.map((w) => Math.max(MIN_PERCENT, (w / total) * 100));
   const scale = 100 / widths.reduce((a, b) => a + b, 0);
 
-  const elapsed = played.reduce((a, r) => a + (r.durationMs ?? 0), 0);
+  const elapsed = elapsedOf(played);
   const waited = played
     .filter((r) => (r.durationMs ?? 0) >= BREAK_MS)
     .reduce((a, r) => a + (r.durationMs ?? 0), 0);
@@ -276,31 +260,67 @@ export function RunTimeline({ rungs, rows }: { rungs: Rung[]; rows: StageRow[] }
       {/* One detail panel, under the track, rather than twelve expanded rows. */}
       <div id={`${uid}-detail`} className="mt-4">
         {current ? (
+          /*
+           * Three labelled things, in this order, and the order is the fix.
+           *
+           * It used to lead with the generic line about the primitive and
+           * end with a config snippet, unlabelled. On a biscuit that HELD,
+           * that read:
+           *
+           *   A biscuit at the bottom of the tea is not a transient fault.
+           *   One Chocolate Digestive. Tea at 58 C ... accepted.
+           *   throw new NonRetriableError("The biscuit has structurally failed...")
+           *
+           * -- three sentences, no labels, and the last one looks exactly
+           * like a report of something that happened to this biscuit. It
+           * did not happen. It is a line of configuration that was never
+           * reached. So: what happened here first and in ink, what the
+           * primitive is for second and quieter, and the source line under
+           * a heading that says it is source.
+           */
           <div key={current.day} className="border border-line p-4">
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="text-xs text-muted">Stage {current.day} of 12</span>
-              <a className="text-tea hover:underline" href={current.doc}>
-                {current.primitive}
-              </a>
-              {current.altDoc ? (
-                <a className="text-xs text-steam hover:underline" href={current.altDoc}>
-                  docs &rarr;
-                </a>
-              ) : null}
-              <span className="ml-auto text-xs tabular-nums text-muted">
+              <span className="tnum text-xs text-muted">
+                Stage {current.day} of 12
+              </span>
+              <span className="tnum text-xs text-tea">
                 {currentRow
-                  ? (took(currentRow.durationMs) ?? "running")
-                  : "in force throughout"}
+                  ? (took(currentRow.durationMs) ?? "still running")
+                  : "never fired"}
+              </span>
+              {/* min-h-6 on both: the second of these measured 35x16, which
+                  is under WCAG 2.5.8's 24px minimum target size, and it is
+                  the smallest thing on the page by some way. */}
+              <span className="ml-auto flex items-center gap-3">
+                <a
+                  className="inline-flex min-h-6 items-center text-tea hover:underline"
+                  href={current.doc}
+                >
+                  {current.primitive}
+                </a>
+                {current.altDoc ? (
+                  <a
+                    className="inline-flex min-h-6 items-center text-xs text-steam hover:underline"
+                    href={current.altDoc}
+                  >
+                    docs &rarr;
+                  </a>
+                ) : null}
               </span>
             </div>
 
-            <p className="mt-2 text-sm text-muted">{current.gag}</p>
+            <p className="label mt-4">What happened on this dunk</p>
+            <p className="mt-1.5 text-sm text-ink">
+              {currentRow
+                ? currentRow.detail
+                : "Nothing, and that is the point. This one never ran: it is a condition that held over the whole run, so there is no moment to report."}
+            </p>
 
-            {currentRow ? (
-              <p className="mt-2 text-sm text-steam">{currentRow.detail}</p>
-            ) : null}
+            <p className="label mt-4">What {current.primitive} is for</p>
+            <p className="mt-1.5 text-sm text-muted">{current.gag}</p>
 
-            <code className="mt-3 block overflow-x-auto text-xs text-steam">
+            <p className="label mt-4">The line that configures it</p>
+            <code className="mt-1.5 block overflow-x-auto text-xs text-steam">
               {current.config}
             </code>
             <p className="mt-1 text-xs text-muted">{current.file}</p>

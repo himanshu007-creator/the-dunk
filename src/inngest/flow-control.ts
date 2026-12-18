@@ -1,5 +1,5 @@
 /**
- * One bench, seven functions, and a ceiling nobody can cross.
+ * One bench, eight functions, and a ceiling nobody can cross.
  *
  * Inngest's free plan allows five concurrently *executing* steps across the
  * whole account. Not five runs: five steps running code. Paused runs are
@@ -22,7 +22,8 @@
  * stranger in another browser had already ruled, because twelve panellists
  * were measuring aroma and the dunker was seventh in line behind them.
  *
- * Declaring a limit on four of the seven functions did not fix it. A limit
+ * Declaring a limit on four of the seven functions there were then did not
+ * fix it. A limit
  * only binds the function that declares it, so three undeclared functions
  * could still take any free slot and the account as a whole was unbounded.
  *
@@ -98,6 +99,12 @@ export const SEATS = {
   panel: 2,
   /** Telemetry for a debounce demonstration. It yields to everything. */
   preview: 1,
+  /**
+   * The Coroner. Nobody has ever waited on a death certificate: by the time
+   * it runs, the run it is writing about is already over. One seat, and it
+   * stands down before anything else does.
+   */
+  coroner: 1,
 } as const;
 
 /**

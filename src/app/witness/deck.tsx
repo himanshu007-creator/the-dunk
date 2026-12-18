@@ -277,7 +277,15 @@ export function Deck({ cases }: { cases: DeckCase[] }) {
           itself mid-drag and while a ruling is in flight, and it catches up
           the instant the tab comes back, so the faster cadence costs a
           request only while somebody is actually looking at the bench. */}
-      <Refresh everyMs={2000} stop={dragging || pending !== null || sending} />
+      <Refresh
+        pulse="/api/bench/pulse"
+        // The deck as rendered, in the order the query returned it. The
+        // route rebuilds the same list, so this only moves when the bench
+        // actually does.
+        signature={cases.map((c) => c.id).join("|")}
+        everyMs={2000}
+        stop={dragging || pending !== null || sending}
+      />
 
       {/* Rendered always and starting empty. A live region injected with its
           content already in it is the single commonest reason one never
