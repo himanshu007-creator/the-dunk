@@ -57,7 +57,7 @@ export const dunk = inngest.createFunction(
   async ({ event, step, group, runId }) => {
     const {
       dunkId, dunkerId, dunkerName, biscuitId, teaTempC, requestedSeconds,
-      requestedDepthMm, cupColor, cupText,
+      requestedDepthMm, cupColor, cupText, country,
     } = event.data;
 
     /** Where the dunker stopped the swinging hand. The aim, not the outcome. */
@@ -110,6 +110,9 @@ export const dunk = inngest.createFunction(
       await db.insert(dunks).values({
         id: dunkId, dunkerId, dunkerName, biscuitId, teaTempC,
         requestedDepthMm: aimedMm, cupColor, cupText,
+        // Rode in on the event, because the edge is the only place that
+        // knows it and the edge does not run this function.
+        country,
         runId, status: "assaying",
       }).onConflictDoNothing();
     });

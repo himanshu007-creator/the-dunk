@@ -19,7 +19,7 @@ import { Plate } from "@/components/landing/plate";
  * calls to action off a 390px screen, which is the one thing the hero cannot
  * afford to do.
  */
-export function Hero({ stats }: { stats?: ReactNode }) {
+export function Hero({ stats, world }: { stats?: ReactNode; world?: ReactNode }) {
   const root = useRef<HTMLElement>(null);
 
   useGSAP(
@@ -74,7 +74,7 @@ export function Hero({ stats }: { stats?: ReactNode }) {
       // screenfuls that carry 74% of viewing time on empty space while
       // hiding the fact that the page continues. Letting the next section's
       // top edge show is what tells a reader to keep going.
-      className="relative mx-auto max-w-6xl px-5 pt-8 pb-14 md:pt-12"
+      className="relative mx-auto max-w-6xl px-5 pt-6 pb-10 md:pt-8"
     >
       {/* Title block, ranged left, as a plate is titled. */}
       <p className="label">One biscuit. One cup of tea.</p>
@@ -88,7 +88,7 @@ export function Hero({ stats }: { stats?: ReactNode }) {
 
       {/* The figure sits beside its specification, not under a centred
           column of it. */}
-      <div className="mt-6 grid items-start gap-8 md:mt-8 md:grid-cols-[1fr_minmax(0,22rem)] md:gap-14">
+      <div className="mt-5 grid items-start gap-6 md:mt-6 md:grid-cols-[1fr_minmax(0,22rem)] md:gap-12">
         <div className="order-2 md:order-1">
           <p className="max-w-[42ch] text-lede text-ink">
             A hand swings a biscuit over the tea. Stop it where you dare, then
@@ -133,6 +133,14 @@ export function Hero({ stats }: { stats?: ReactNode }) {
           <p className="fig mt-3">Fig. 1. The apparatus</p>
         </div>
       </div>
+
+      {/* Fig. 2, in its own room.
+          It spent one revision bottom-anchored behind the copy, which cost
+          the hero no height and made a mess of everything it sat behind:
+          arcs crossing the doors, dots under the numerals. A map you have
+          to read around is not a map. It gets its own band now, and the
+          block above gave up the height to pay for it. */}
+      {world}
     </section>
   );
 }

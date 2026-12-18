@@ -4,6 +4,7 @@ import { Disclosure } from "@/components/disclosure";
 import { Hero } from "@/components/landing/hero";
 import { HeroStats, HeroStatsFallback } from "@/components/landing/hero-stats";
 import { Morph } from "@/components/landing/morph";
+import { World, WorldFallback } from "@/components/landing/world";
 import { Reveal } from "@/lib/motion";
 import { CountUp } from "@/components/landing/count-up";
 import { TwelveRail } from "@/components/landing/twelve-rail";
@@ -21,6 +22,11 @@ export default function Home() {
         stats={
           <Suspense fallback={<HeroStatsFallback />}>
             <HeroStats />
+          </Suspense>
+        }
+        world={
+          <Suspense fallback={<WorldFallback />}>
+            <World />
           </Suspense>
         }
       />

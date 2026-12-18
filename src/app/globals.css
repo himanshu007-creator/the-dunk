@@ -82,7 +82,10 @@
   --text-sub--line-height: 1.1;
   --text-act: clamp(2.5rem, 6vw, 5.0625rem);
   --text-act--line-height: 1.02;
-  --text-hero: clamp(3.5rem, 13vw, 11.390625rem);
+  /* Trimmed from 13vw/11.39rem when Fig. 2 moved into the hero. "THE DUNK"
+     is still far and away the loudest thing on the page, and the map now
+     fits above the fold's edge instead of pushing the doors off it. */
+  --text-hero: clamp(2.75rem, 8vw, 6.5rem);
   --text-hero--line-height: 0.88;
 
   /* Motion language. Micro, element, scene. */

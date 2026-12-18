@@ -41,6 +41,12 @@ export const dunkRequested = eventType("dunk/requested", {
     /** How deep they stopped the swinging hand, in mm. Day 12 may overrule it. */
     requestedDepthMm: z.number().min(4).max(26),
     dunkerName: z.string().max(40).optional(),
+    /**
+     * ISO-3166 alpha-2, from Vercel's edge. The row is opened by the worker,
+     * not the Server Action, so the only way a dunker's country reaches the
+     * record is by riding along on the request that starts the run.
+     */
+    country: z.string().length(2).optional(),
     /** The cup they made, carried so the certificate can show it. */
     cupColor: z.string().max(9).optional(),
     cupText: z.string().max(18).optional(),

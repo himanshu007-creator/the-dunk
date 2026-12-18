@@ -35,6 +35,22 @@ export const dunks = pgTable("dunks", {
   verdict: text("verdict"),
   witnessedBy: text("witnessed_by"),
   /**
+   * Two ISO-3166 alpha-2 codes, from Vercel's `x-vercel-ip-country`, which is
+   * the only geography we are given and the only geography we keep: no IP,
+   * no city, no coordinates. `country` is where the biscuit was dunked,
+   * `witnessCountry` where it was ruled on, and the pair of them is the one
+   * fact that makes the map worth drawing -- a stranger somewhere else
+   * deciding whether your biscuit lived.
+   *
+   * Both nullable on purpose. Locally and on Render the header does not
+   * exist, and a dunk with no country is simply a route we cannot draw.
+   * `seeded` marks the rows whose countries were dressed for the launch
+   * rather than measured, so the map can draw them fainter and say so.
+   */
+  country: text("country"),
+  witnessCountry: text("witness_country"),
+  seeded: boolean("seeded").notNull().default(false),
+  /**
    * The judge's `dunker` cookie, so a person can be shown what they ruled on.
    *
    * `witnessedBy` is a name somebody typed, which is fine for printing and

@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { inngest } from "@/inngest/client";
 import {
@@ -15,6 +16,7 @@ import { db } from "@/db";
 import { dunks } from "@/db/schema";
 import { dunkerId } from "@/lib/dunker";
 import { biscuitById, clampDepthMm } from "@/lib/washburn";
+import { isMappable } from "@/lib/atlas";
 
 /** Day 1–12. Everything downstream hangs off this one event. */
 export async function requestDunk(input: {
@@ -40,11 +42,27 @@ export async function requestDunk(input: {
       requestedSeconds: input.requestedSeconds,
       requestedDepthMm: clampDepthMm(input.requestedDepthMm),
       ...(input.dunkerName ? { dunkerName: input.dunkerName } : {}),
+      ...(await originCountry()),
       ...(input.cupColor ? { cupColor: input.cupColor } : {}),
       ...(input.cupText ? { cupText: input.cupText } : {}),
     })
   );
   return dunkId;
+}
+
+/**
+ * The one piece of geography we keep, and the only one we are given.
+ *
+ * Vercel sets `x-vercel-ip-country` at the edge; nowhere else does. Local
+ * development and the Render worker both see nothing, which is correct and
+ * not worth papering over -- a dunk with no country is a route the map
+ * cannot draw, and that is better than a guess placed in the Atlantic.
+ *
+ * Country code only. No IP is read and none is stored.
+ */
+async function originCountry(): Promise<{ country?: string }> {
+  const code = (await headers()).get("x-vercel-ip-country");
+  return isMappable(code) ? { country: code.toUpperCase() } : {};
 }
 
 /** Day 5 — you lost your nerve. */
@@ -83,9 +101,20 @@ export async function witnessDunk(
   // name beside it is typed, and two strangers called Sam are two strangers.
   const me = await dunkerId();
 
+  // The other end of the arc. Written here rather than carried on an event
+  // because this action already owns the row -- the verdict is written
+  // synchronously right here, so the judge's country costs nothing extra.
+  const { country: witnessCountry } = await originCountry();
+
   const [claimed] = await db
     .update(dunks)
-    .set({ verdict, witnessedBy: by, witnessedById: me, witnessedAt: new Date() })
+    .set({
+      verdict,
+      witnessedBy: by,
+      witnessedById: me,
+      witnessedAt: new Date(),
+      ...(witnessCountry ? { witnessCountry } : {}),
+    })
     .where(and(eq(dunks.id, dunkId), isNull(dunks.verdict)))
     .returning({ id: dunks.id });
 

@@ -508,3 +508,117 @@ export async function myJudgements(dunkerId: string, name: string | null, limit 
     .orderBy(desc(dunks.witnessedAt))
     .limit(limit);
 }
+
+/**
+ * The routes on the map: a biscuit dunked in one country, ruled on in
+ * another.
+ *
+ * Only judged dunks with BOTH ends recorded can be drawn, which is why this
+ * filters on three columns rather than reading every row and discarding in
+ * JS -- most rows will never qualify, and the ones that do are the whole
+ * point. Same-country pairs are kept: a dunk judged in the country it was
+ * dunked in is still true, it just draws as a short hop rather than an arc
+ * across an ocean.
+ *
+ * De-duplicated by country pair in SQL. Forty identical India-to-India
+ * routes is one fact drawn forty times, and forty overlapping arcs on a
+ * 79-unit-wide map is a smudge.
+ */
+export async function worldRoutes(limit = 28) {
+  return db
+    .select({
+      from: dunks.country,
+      to: dunks.witnessCountry,
+      // A pair counts as live if ANY dunk on it was really measured. One
+      // genuine arrival is enough to stop calling the route dressed.
+      seeded: sql<boolean>`bool_and(${dunks.seeded})`,
+      trips: count(),
+      latest: sql<Date>`max(${dunks.witnessedAt})`,
+    })
+    .from(dunks)
+    .where(
+      and(
+        isNotNull(dunks.country),
+        isNotNull(dunks.witnessCountry),
+        isNotNull(dunks.verdict)
+      )
+    )
+    .groupBy(dunks.country, dunks.witnessCountry)
+    .orderBy(sql`max(${dunks.witnessedAt}) desc`)
+    .limit(limit);
+}
+
+/** The caption's numbers: how many places, and how much of it is real. */
+export async function worldTally() {
+  const [row] = await db
+    .select({
+      countries: sql<number>`count(distinct ${dunks.country})`,
+      routes: sql<number>`count(distinct (${dunks.country}, ${dunks.witnessCountry}))`,
+      live: sql<number>`count(*) filter (where not ${dunks.seeded})`,
+    })
+    .from(dunks)
+    .where(and(isNotNull(dunks.country), isNotNull(dunks.verdict)));
+
+  return row ?? { countries: 0, routes: 0, live: 0 };
+}
+
+/**
+ * Who is in each country, split by what they did there.
+ *
+ * Counted as PEOPLE, not dunks: `count(distinct dunker_id)`, so one
+ * enthusiast with forty biscuits is one dunker. Somebody who has both dunked
+ * and judged is deliberately counted in both columns -- they genuinely did
+ * both things, and picking a "primary role" for them would be inventing a
+ * fact to keep a sum tidy. It does mean dunkers + judges can exceed the
+ * number of distinct humans, which is correct and is why the tooltip never
+ * adds them together.
+ *
+ * Two passes over the same table unioned, because the two roles live in two
+ * different columns of the same row: a dunk is filed under the dunker's
+ * country and ruled on from the judge's.
+ */
+export async function countryStats() {
+  const rows = await db.execute<{
+    code: string;
+    dunkers: number;
+    judges: number;
+    dunks: number;
+    seeded: boolean;
+  }>(sql`
+    select
+      code,
+      sum(dunkers)::int  as dunkers,
+      sum(judges)::int   as judges,
+      sum(dunks)::int    as dunks,
+      bool_and(seeded)   as seeded
+    from (
+      select
+        ${dunks.country} as code,
+        count(distinct ${dunks.dunkerId}) as dunkers,
+        0 as judges,
+        count(*) as dunks,
+        bool_and(${dunks.seeded}) as seeded
+      from ${dunks}
+      where ${dunks.country} is not null
+      group by ${dunks.country}
+
+      union all
+
+      select
+        ${dunks.witnessCountry} as code,
+        0 as dunkers,
+        count(distinct ${dunks.witnessedById}) as judges,
+        0 as dunks,
+        bool_and(${dunks.seeded}) as seeded
+      from ${dunks}
+      where ${dunks.witnessCountry} is not null
+      group by ${dunks.witnessCountry}
+    ) both_roles
+    group by code
+    order by sum(dunks) desc, sum(judges) desc
+  `);
+
+  return (Array.isArray(rows) ? rows : (rows as { rows?: unknown[] }).rows ?? []) as {
+    code: string; dunkers: number; judges: number; dunks: number; seeded: boolean;
+  }[];
+}
