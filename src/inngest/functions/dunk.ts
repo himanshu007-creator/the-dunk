@@ -449,19 +449,33 @@ export const dunk = inngest.createFunction(
       .catch(() => undefined);
 
     // ---------------------------------------------------------------------
-    // DAY 2, the headline. A biscuit at the bottom of a cup of tea cannot be
-    // recovered, compensated or rolled back. There is no retry that helps.
+    // DAY 2 used to end here, and it was the single biggest source of noise
+    // in the whole apparatus.
     //
-    // This keys off the physics, not the ruling. Whether the biscuit is in
-    // fact at the bottom of the tea is a question about the biscuit; what a
-    // stranger believed about it is a separate question, and the stranger is
-    // allowed to be wrong. The run fails when the biscuit failed.
+    // The line was `if (!outcome.survived) throw new NonRetriableError(...)`,
+    // on the reasoning that a biscuit at the bottom of a cup of tea cannot be
+    // retried. True about biscuits. Wrong about runs. A lost biscuit is this
+    // workflow's correct answer roughly a third of the time, and throwing
+    // meant:
+    //
+    //   - every lost biscuit was a FAILED run in Inngest. 15 of them in one
+    //     35-minute window, which is every function error in that window, so
+    //     "did anything fail?" could not be answered by looking;
+    //   - every lost biscuit woke The Coroner, now that it is registered at
+    //     all, and the only thing standing between a correct `lost` row and
+    //     a death certificate written over it was the ALREADY_SETTLED guard;
+    //   - the run returned nothing. Everything below was unreachable for the
+    //     outcome that is least boring.
+    //
+    // Nothing is lost by returning instead. The irreversibility is real and
+    // is enforced where it actually lives: the Apparatus does not re-dunk,
+    // because `open-the-record` is a step and steps do not re-run.
+    //
+    // Day 2 is still demonstrated, three times, in the place the primitive is
+    // actually for -- a specimen that is not in the catalogue, tea above
+    // boiling, tea below drinkable. Those cannot be fixed by trying again.
+    // A biscuit that broke is not a fault. It is the news.
     // ---------------------------------------------------------------------
-    if (!outcome.survived) {
-      throw new NonRetriableError(
-        "The biscuit has structurally failed and is now at the bottom of the tea. This cannot be retried."
-      );
-    }
 
     return {
       dunkId,

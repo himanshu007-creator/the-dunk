@@ -45,8 +45,8 @@ export const TWELVE: Rung[] = [
   {
     day: 2,
     primitive: "NonRetriableError",
-    gag: "A biscuit at the bottom of the tea is not a transient fault. There is nothing to retry.",
-    config: `throw new NonRetriableError("The biscuit has structurally failed…")`,
+    gag: "Tea above boiling is not steam you can retry into tea. Some inputs are wrong for good.",
+    config: `throw new NonRetriableError("No such biscuit: … The Apparatus works from a catalogue.")`,
     file: "src/inngest/functions/dunk.ts",
     doc: ref("durable-execution/guides-and-advanced/error-handling/non-retriable-errors", "NonRetriableError"),
     // RetryAfterError has no page of its own; this is where it is documented.

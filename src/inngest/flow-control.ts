@@ -102,11 +102,25 @@ export const SEATS = {
   ledger: 2,
   /**
    * Twelve-wide bulk, and by volume the whole bench: one production window
-   * held 100 runs, 60 of them panellists, for four dunks. Nothing waits on
-   * it any more (see dunk.ts), so the function generating most of the
-   * traffic should be the first to stand aside for the work that does.
+   * held 100 runs, 60 of them panellists, for four dunks.
+   *
+   * I set this to 1 on the reasoning that nothing waits on the panel any
+   * more, so it should stand aside for everything. Measured, that was wrong,
+   * and wrong in an instructive way: starving a function does not reduce its
+   * work, it stretches it. The queue wait went from 62s to 170s median, peak
+   * 261s, and because the backlog never cleared, panel traffic was in flight
+   * CONTINUOUSLY -- competing with every dunk that arrived -- instead of
+   * bursting and getting out of the way. Capillary median went 1.4s -> 17.3s
+   * against the identical test.
+   *
+   * The thing that actually made the panel cheap was deleting a step from it
+   * (see assay-panel.ts), which halved its requests. Concurrency was never
+   * the lever; request count was.
+   *
+   * Two, then, as before: enough to clear, still below `registrar` and
+   * `dunk`, so it yields to anything a person is waiting on.
    */
-  panel: 1,
+  panel: 2,
   /** Telemetry for a debounce demonstration. It yields to everything. */
   preview: 1,
   /**

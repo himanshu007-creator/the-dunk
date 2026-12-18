@@ -84,10 +84,61 @@ async function announce() {
   }
 }
 
-honoServe({ fetch: app.fetch, port, hostname: "0.0.0.0" }, (info) => {
+/*
+ * Go down quietly, and do not take a step with you.
+ *
+ * Render sends SIGTERM on every deploy and the process just died, which pnpm
+ * reported as `ELIFECYCLE Command failed` -- three of those in one 35-minute
+ * window, all of them deploys, all of them looking like crashes in the log
+ * next to real errors.
+ *
+ * The noise is the small half. The large half is that Inngest drives this
+ * worker by HTTP: a step is a request in flight. Dying mid-request makes that
+ * step fail and be retried, which on a free instance is exactly when the
+ * retry is most expensive. Closing the listener lets what is in flight finish
+ * and refuses nothing new, so a deploy costs no retries at all.
+ *
+ * Exit 0, because being asked to stop is not a failure.
+ */
+function shutdown(signal: string) {
+  console.log(`[apparatus] ${signal}: closing the bench, finishing what is in flight.`);
+  server.close(() => {
+    console.log("[apparatus] closed.");
+    process.exit(0);
+  });
+  // Render's own grace period is 30s; take less of it than that, and never
+  // hang forever because one socket will not go.
+  setTimeout(() => {
+    console.log("[apparatus] grace period over, exiting anyway.");
+    process.exit(0);
+  }, 10_000).unref();
+}
+
+/*
+ * A stray rejection must not take the apparatus down.
+ *
+ * Most of this codebase is careful -- recordStage catches its own writes,
+ * every realtime publish ends in .catch(() => undefined) -- but "most" is not
+ * a guarantee, and Node's default for an unhandled rejection is to kill the
+ * process. One forgotten await in one function would take every other dunk
+ * with it. Log it loudly, keep serving: a stale stage note is survivable, an
+ * apparatus that is not listening is not.
+ */
+process.on("unhandledRejection", (reason) => {
+  console.error("[apparatus] unhandled rejection, still serving:", reason);
+});
+process.on("uncaughtException", (err) => {
+  console.error("[apparatus] uncaught exception, still serving:", err);
+});
+
+const server = honoServe({ fetch: app.fetch, port, hostname: "0.0.0.0" }, (info) => {
   console.log(`[apparatus] listening on 0.0.0.0:${info.port}, ${functions.length} functions`);
   startKeepAlive();
   // After the listener exists, or we would be asking Inngest to fetch from a
   // port that is not open yet.
   void announce();
 });
+
+for (const sig of ["SIGTERM", "SIGINT"] as const) {
+  process.on(sig, () => shutdown(sig));
+}
